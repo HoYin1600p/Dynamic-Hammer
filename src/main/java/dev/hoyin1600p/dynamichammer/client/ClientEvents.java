@@ -5,6 +5,7 @@ import dev.hoyin1600p.dynamichammer.DynamicHammer;
 import dev.hoyin1600p.dynamichammer.HammerSettings;
 import dev.hoyin1600p.dynamichammer.network.ModNetwork;
 import dev.hoyin1600p.dynamichammer.network.ResizeHammerPacket;
+import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ClientRegistry;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -34,11 +36,27 @@ public final class ClientEvents {
         @SubscribeEvent
         public static void onClientSetup(FMLClientSetupEvent event) {
             ClientRegistry.registerKeyBinding(OPEN_CONFIG);
+            event.enqueueWork(() -> UpdateNoticeService.initialize(
+                    DynamicHammer.MOD_ID,
+                    "Dynamic Hammer",
+                    "https://raw.githubusercontent.com/HoYin1600p/"
+                            + "Dynamic-Hammer/main/update.json",
+                    "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers",
+                    DynamicHammerClientConfig.updateChecksEnabled(),
+                    DynamicHammerClientConfig.updateNoticeFilter()
+            ));
         }
     }
 
     @Mod.EventBusSubscriber(modid = DynamicHammer.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeBus {
+        @SubscribeEvent
+        public static void onRegisterClientCommands(
+                RegisterClientCommandsEvent event
+        ) {
+            DynamicHammerClientCommands.register(event);
+        }
+
         @SubscribeEvent
         public static void onKeyInput(InputEvent.KeyInputEvent event) {
             Minecraft minecraft = Minecraft.getInstance();

@@ -37,4 +37,19 @@ This prevents clients from exceeding the hammer's actual available range and ens
 - Vault Hunters 1.18.2 versions based on `3.21.5.6573`, `3.21.6.6884`, `3.21.62`, or `20.0.3-remastered.6909`
 - Dynamic Hammer on both the dedicated server and clients
 
+### Update notices
+
+Dynamic Hammer includes an optional client-only update notifier. It checks the
+project's raw GitHub manifest asynchronously and fails closed if the network or
+manifest is unavailable. It never downloads or installs updates.
+
+Update checks are enabled by default and show critical notices only. Set
+`updates.updateTypes` to `ALL` in `dynamichammer-client.toml` to include normal
+notices. You can change the setting immediately with `/dynamichammer updates
+on`, `/dynamichammer updates off`, `/dynamichammer updates critical`, or
+`/dynamichammer updates all`; `/dynamichammer updates status` reports the
+current state. Notices use a per-launch cadence and appear on the main menu or
+once after a playable world frame. The notifier is client-only and does not
+send update requests to servers.
+
 Dynamic Hammer is released under the GNU General Public License, version 3 (GPLv3).

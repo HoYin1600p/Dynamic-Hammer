@@ -18,6 +18,30 @@ The hammer's jewel-derived maximum remains the server-controlled limit. Dynamic 
 
 Settings are stored on each hammer. The server validates all changes and uses the same settings when calculating the blocks to mine.
 
+## Update notices
+
+Dynamic Hammer includes an optional, client-only update notifier. It checks the
+project's raw GitHub `update.json` asynchronously and fails closed when the
+network or manifest is unavailable. It never downloads or installs files.
+
+The client config is stored in `config/dynamichammer-client.toml`:
+
+- `updates.checkForUpdates` is enabled by default.
+- `updates.updateTypes` defaults to `CRITICAL`; set it to `ALL` to include
+  normal notices.
+
+The settings can also be changed immediately with client commands:
+
+- `/dynamichammer updates` or `/dynamichammer updates status`
+- `/dynamichammer updates on` and `/dynamichammer updates off`
+- `/dynamichammer updates critical` and `/dynamichammer updates all`
+
+Critical reminders use the notifier's every-fifth-eligible-launch cadence;
+normal reminders use every tenth launch when `ALL` is selected. Notices are
+shown in the main menu and, when eligible, once in a playable world frame.
+The integration is client-only and does not require update-check support from
+the server.
+
 ## Dedicated servers
 
 - Install Dynamic Hammer on the dedicated server and on every connecting client. The network channel rejects missing or incompatible protocol versions.

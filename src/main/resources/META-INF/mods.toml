@@ -7,6 +7,7 @@ modId="dynamichammer"
 version="${version}"
 displayName="Dynamic Hammer"
 authors="HoYin1600p"
+updateJSONURL="https://raw.githubusercontent.com/HoYin1600p/Dynamic-Hammer/main/update.json"
 description='''
 Configure the width, height, and center of Vault Hunters hammer mining areas.
 '''
@@ -31,3 +32,7 @@ mandatory=true
 versionRange="[0,)"
 ordering="AFTER"
 side="BOTH"
+
+[modproperties."dynamichammer"]
+hoyinUpdateNotifier=true
+hoyinUpdateName="Dynamic Hammer"
