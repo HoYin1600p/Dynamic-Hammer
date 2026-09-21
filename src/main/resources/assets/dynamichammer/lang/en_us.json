@@ -1,0 +1,13 @@
+{
+  "key.categories.dynamichammer": "Dynamic Hammer",
+  "key.dynamichammer.open_config": "Configure Hammer",
+  "screen.dynamichammer.title": "Dynamic Hammer",
+  "screen.dynamichammer.width": "Width: %s blocks",
+  "screen.dynamichammer.height": "Height: %s blocks",
+  "screen.dynamichammer.center": "Center: right %s, up %s",
+  "screen.dynamichammer.instructions": "Click an available grid block to choose the center",
+  "screen.dynamichammer.apply": "Apply & Close",
+  "screen.dynamichammer.cancel": "Cancel",
+  "message.dynamichammer.hold_hammer": "Hold a Vault Hunters hammer to configure it",
+  "message.dynamichammer.size": "Hammer area: %s × %s"
+}

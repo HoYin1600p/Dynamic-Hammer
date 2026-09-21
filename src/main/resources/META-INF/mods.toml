@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[40,)"
+license="GPLv3"
+
+[[mods]]
+modId="dynamichammer"
+version="${version}"
+displayName="Dynamic Hammer"
+authors="HoYin1600p"
+description='''
+Configure the width, height, and center of Vault Hunters hammer mining areas.
+'''
+
+[[dependencies.dynamichammer]]
+modId="forge"
+mandatory=true
+versionRange="[40.3.11,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.dynamichammer]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.18.2,1.19)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.dynamichammer]]
+modId="the_vault"
+mandatory=true
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

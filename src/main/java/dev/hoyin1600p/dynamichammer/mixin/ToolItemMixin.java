@@ -1,0 +1,31 @@
+package dev.hoyin1600p.dynamichammer.mixin;
+
+import iskallia.vault.block.VaultChestBlock;
+import dev.hoyin1600p.dynamichammer.logic.HammerPositionLogic;
+import iskallia.vault.item.tool.ToolItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.Iterator;
+
+@Mixin(value = ToolItem.class, remap = false)
+public abstract class ToolItemMixin {
+    @Inject(
+            method = "getHammerPositions(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/entity/Entity;)Ljava/util/Iterator;",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private static void dynamicHammer$getHammerPositions(Level world, ItemStack stack, BlockPos origin,
+                                                          Direction face, Entity entity,
+                                                          CallbackInfoReturnable<Iterator<BlockPos>> cir) {
+        HammerPositionLogic.apply(world, stack, origin, face, entity, cir);
+    }
+
+}

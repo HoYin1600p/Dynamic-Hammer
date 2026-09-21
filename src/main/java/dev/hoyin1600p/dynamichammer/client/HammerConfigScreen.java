@@ -1,0 +1,179 @@
+package dev.hoyin1600p.dynamichammer.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.hoyin1600p.dynamichammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.network.ConfigureHammerPacket;
+import dev.hoyin1600p.dynamichammer.network.ModNetwork;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+
+public final class HammerConfigScreen extends Screen {
+    private static final int CANVAS_RADIUS = HammerSettings.ABSOLUTE_MAX_RADIUS;
+    private static final int CANVAS_SIZE = CANVAS_RADIUS * 2 + 1;
+    private static final int GRID_TOP = 62;
+    private static final int MIN_BOTTOM_MARGIN = 5;
+    private static final int CONTENT_BELOW_GRID = 54;
+    private static final int CELL_BORDER_COLOR = 0xFF090B0E;
+    private static final int SELECTED_COLOR = 0xFFFFCC33;
+    private static final int MINED_COLOR = 0xFF2E9B4F;
+    private static final int AVAILABLE_COLOR = 0xFF505863;
+    private static final int UNAVAILABLE_COLOR = 0xFF272B31;
+    private final ItemStack stack;
+    private final int selectedSlot;
+    private final int maximumRadius;
+    private int widthRadius;
+    private int heightRadius;
+    private int offsetRight;
+    private int offsetUp;
+    private int gridLeft;
+    private int gridTop;
+    private int gridPixels;
+    private int cellPixels;
+
+    public HammerConfigScreen(ItemStack stack, int selectedSlot) {
+        super(new TranslatableComponent("screen.dynamichammer.title"));
+        this.stack = stack;
+        this.selectedSlot = selectedSlot;
+        HammerSettings.Configuration configuration = HammerSettings.configuration(stack);
+        this.maximumRadius = configuration.maximumRadius();
+        this.widthRadius = configuration.widthRadius();
+        this.heightRadius = configuration.heightRadius();
+        this.offsetRight = configuration.offsetRight();
+        this.offsetUp = configuration.offsetUp();
+    }
+
+    @Override
+    protected void init() {
+        int centerX = this.width / 2;
+        int targetGridPixels = Math.min(
+                Math.min(this.height / 2, this.width - 32),
+                this.height - GRID_TOP - CONTENT_BELOW_GRID - MIN_BOTTOM_MARGIN
+        );
+        this.cellPixels = Math.max(1, Math.round((float) targetGridPixels / CANVAS_SIZE));
+        this.gridPixels = cellPixels * CANVAS_SIZE;
+        this.gridLeft = centerX - gridPixels / 2;
+        this.gridTop = GRID_TOP;
+
+        addRenderableWidget(new Button(centerX - 112, 32, 20, 20, new TextComponent("−"),
+                button -> resizeWidth(-1)));
+        addRenderableWidget(new Button(centerX - 88, 32, 20, 20, new TextComponent("+"),
+                button -> resizeWidth(1)));
+        addRenderableWidget(new Button(centerX + 68, 32, 20, 20, new TextComponent("−"),
+                button -> resizeHeight(-1)));
+        addRenderableWidget(new Button(centerX + 92, 32, 20, 20, new TextComponent("+"),
+                button -> resizeHeight(1)));
+
+        int buttonsY = gridTop + gridPixels + 34;
+        addRenderableWidget(new Button(centerX - 104, buttonsY, 100, 20,
+                new TranslatableComponent("screen.dynamichammer.apply"), button -> applyAndClose()));
+        addRenderableWidget(new Button(centerX + 4, buttonsY, 100, 20,
+                new TranslatableComponent("screen.dynamichammer.cancel"), button -> onClose()));
+    }
+
+    private void applyAndClose() {
+        ModNetwork.CHANNEL.sendToServer(new ConfigureHammerPacket(
+                widthRadius, heightRadius, offsetRight, offsetUp, selectedSlot));
+        onClose();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int column = (int) ((mouseX - gridLeft) / cellPixels);
+            int row = (int) ((mouseY - gridTop) / cellPixels);
+            if (mouseX >= gridLeft && mouseY >= gridTop && column >= 0 && row >= 0
+                    && column < CANVAS_SIZE && row < CANVAS_SIZE) {
+                int clickedRight = column - CANVAS_RADIUS;
+                int clickedUp = CANVAS_RADIUS - row;
+                if (isAvailable(clickedRight, clickedUp) && isInsideSelection(clickedRight, clickedUp)) {
+                    offsetRight = -clickedRight;
+                    offsetUp = -clickedUp;
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        renderBackground(poseStack);
+        int centerX = this.width / 2;
+        drawCenteredString(poseStack, this.font, this.title, centerX, 10, 0xFFFFFF);
+        drawString(poseStack, this.font,
+                new TranslatableComponent("screen.dynamichammer.width", HammerSettings.diameter(widthRadius)),
+                centerX - 65, 38, 0xFFFFFF);
+        drawString(poseStack, this.font,
+                new TranslatableComponent("screen.dynamichammer.height", HammerSettings.diameter(heightRadius)),
+                centerX + 115, 38, 0xFFFFFF);
+
+        renderGrid(poseStack);
+        int gridBottom = gridTop + gridPixels;
+        drawCenteredString(poseStack, this.font,
+                new TranslatableComponent("screen.dynamichammer.center", -offsetRight, -offsetUp),
+                centerX, gridBottom + 6, 0xFFFFFF);
+        drawCenteredString(poseStack, this.font,
+                new TranslatableComponent("screen.dynamichammer.instructions"),
+                centerX, gridBottom + 18, 0xA0A0A0);
+        super.render(poseStack, mouseX, mouseY, partialTick);
+    }
+
+    private void renderGrid(PoseStack poseStack) {
+        int displayedRight = -offsetRight;
+        int displayedUp = -offsetUp;
+        for (int row = 0; row < CANVAS_SIZE; row++) {
+            int relativeUp = CANVAS_RADIUS - row;
+            for (int column = 0; column < CANVAS_SIZE; column++) {
+                int relativeRight = column - CANVAS_RADIUS;
+                boolean available = isAvailable(relativeRight, relativeUp);
+                boolean selected = relativeRight == displayedRight && relativeUp == displayedUp;
+                boolean mined = available
+                        && Math.abs(relativeRight) <= widthRadius
+                        && Math.abs(relativeUp) <= heightRadius;
+                int color = selected ? SELECTED_COLOR
+                        : mined ? MINED_COLOR
+                        : available ? AVAILABLE_COLOR
+                        : UNAVAILABLE_COLOR;
+                int x = gridLeft + column * cellPixels;
+                int y = gridTop + row * cellPixels;
+                int right = x + cellPixels;
+                int bottom = y + cellPixels;
+                fill(poseStack, x, y, right, bottom, CELL_BORDER_COLOR);
+                if (cellPixels > 2) {
+                    fill(poseStack, x + 1, y + 1, right - 1, bottom - 1, color);
+                } else {
+                    fill(poseStack, x, y, right, bottom, color);
+                }
+            }
+        }
+    }
+
+    private boolean isAvailable(int relativeRight, int relativeUp) {
+        return Math.abs(relativeRight) <= maximumRadius && Math.abs(relativeUp) <= maximumRadius;
+    }
+
+    private boolean isInsideSelection(int relativeRight, int relativeUp) {
+        return Math.abs(relativeRight) <= widthRadius && Math.abs(relativeUp) <= heightRadius;
+    }
+
+    private void resizeWidth(int direction) {
+        int newRadius = Mth.clamp(widthRadius + direction, 1, maximumRadius);
+        offsetRight = HammerSettings.preserveEdgeOffset(widthRadius, newRadius, offsetRight);
+        widthRadius = newRadius;
+    }
+
+    private void resizeHeight(int direction) {
+        int newRadius = Mth.clamp(heightRadius + direction, 1, maximumRadius);
+        offsetUp = HammerSettings.preserveEdgeOffset(heightRadius, newRadius, offsetUp);
+        heightRadius = newRadius;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

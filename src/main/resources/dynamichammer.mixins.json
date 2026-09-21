@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.hoyin1600p.dynamichammer.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.hoyin1600p.dynamichammer.mixin.DynamicHammerMixinPlugin",
+  "refmap": "dynamichammer.refmap.json",
+  "mixins": [
+    "ToolItemMixin",
+    "AsgardToolItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
