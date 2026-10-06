@@ -24,43 +24,6 @@ archivesBaseName = mod_id
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-def findVaultJar() {
-    def configured = System.getenv('VAULT_HUNTERS_JAR')
-    if (configured) {
-        def candidate = file(configured)
-        if (candidate.isFile()) return candidate
-        throw new GradleException("VAULT_HUNTERS_JAR does not point to a file")
-    }
-
-    def appData = System.getenv('APPDATA')
-    if (appData) {
-        def mods = file("${appData}/PrismLauncher/instances/vaultcrafters-bootstrap-1.0.0/.minecraft/mods")
-        def candidates = mods.isDirectory()
-                ? mods.listFiles().findAll { it.name.startsWith('the_vault-') && it.name.endsWith('.jar') }
-                : []
-        if (candidates) return candidates.max { it.lastModified() }
-    }
-
-    throw new GradleException('Vault Hunters JAR not found. Set VAULT_HUNTERS_JAR to the VaultCrafters the_vault JAR.')
-}
-
-def vaultHuntersJar = findVaultJar()
-def hasAsgardToolContext = vaultHuntersJar.name.contains('3.21.62')
-def vaultArtifactName = vaultHuntersJar.name[0..-5]
-def vaultVersionSeparator = vaultArtifactName.lastIndexOf('-')
-def vaultDependency = "local:${vaultArtifactName.substring(0, vaultVersionSeparator)}:${vaultArtifactName.substring(vaultVersionSeparator + 1)}"
-logger.lifecycle("Compiling against Vault Hunters: ${vaultHuntersJar.name}")
-
-sourceSets {
-    main {
-        java {
-            if (!hasAsgardToolContext) {
-                exclude '**/AsgardToolItemMixin.java'
-            }
-        }
-    }
-}
-
 minecraft {
     mappings channel: 'official', version: minecraft_version
 
@@ -90,12 +53,32 @@ mixin {
 }
 
 repositories {
-    flatDir { dirs vaultHuntersJar.parentFile }
+    maven {
+        // CurseMaven: any CurseForge file as curse.maven:<slug>-<projectId>:<fileId>.
+        name = 'CurseMaven'
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
 }
+
+// cursemaven-helper:start
+// Mod dependencies come from CurseForge through CurseMaven, so anyone can build this mod.
+// To build against a local jar while developing, pass its path: -Pvault_jar=path/to/the_vault.jar
+// (or set it in ~/.gradle/gradle.properties). Never commit an override.
+def modDep = { String property, String coordinate ->
+    def local = findProperty(property)
+    if (local) {
+        def f = file(local)
+        if (!f.isFile()) throw new GradleException("-P${property}=${local} does not exist")
+        return files(f)
+    }
+    return fg.deobf(coordinate)
+}
+// cursemaven-helper:end
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    implementation fg.deobf(vaultDependency)
+    implementation modDep('vault_jar', "curse.maven:vault-hunters-458203:${vault_hunters_file}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.9.3'
 }
@@ -103,6 +86,52 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+// Vault Hunters ships two lines on CurseForge (Remastered and the regular 3rd Edition). The mod is built
+// against the newest Remastered file and `check` also compiles it against the newest regular file.
+// Pack builds that are not on CurseForge (such as Asgard's) can be checked too: set
+// asgard_vault_jar=path/to/the_vault.jar in ~/.gradle/gradle.properties (never in this repository).
+def vaultCheck = { String name, String description, Object dependency ->
+    def configuration = configurations.create(name)
+    project.dependencies.add(name, dependency)
+    def task = tasks.register("compileAgainst${name.capitalize()}", JavaCompile) {
+        it.description = description
+        group = 'verification'
+        source = sourceSets.main.java
+        classpath = sourceSets.main.compileClasspath.filter { !it.name.startsWith('vault-hunters-458203') } + configuration
+        destinationDirectory = layout.buildDirectory.dir("vault-check/${name}")
+        options.encoding = 'UTF-8'
+        options.compilerArgs << '-proc:none'
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
+    }
+    tasks.named('check') { dependsOn task }
+}
+vaultCheck('vaultHunters3', 'Compiles the main sources against the regular Vault Hunters 3rd Edition jar.',
+        fg.deobf("curse.maven:vault-hunters-third-edition-458203:${vault_hunters_3_file}"))
+// cursemaven-helper:start
+// Opt-in development check only: the property is never set in this repository.
+def asgardVaultJar = findProperty('asgard_vault_jar')
+if (asgardVaultJar) {
+    def f = file(asgardVaultJar)
+    if (!f.isFile()) throw new GradleException("asgard_vault_jar=${asgardVaultJar} does not exist")
+    vaultCheck('asgardVault', 'Compiles the main sources against the local Asgard Vault Hunters jar.', files(f))
+}
+// cursemaven-helper:end
+
+// Both hammer mixins must ship in every jar; the config lists them unconditionally.
+def verifyMixinClasses = tasks.register('verifyMixinClasses') {
+    description = 'Fails when the built jar is missing a mixin class listed in dynamichammer.mixins.json.'
+    group = 'verification'
+    dependsOn tasks.named('jar'), 'reobfJar'
+    doLast {
+        def jarFile = tasks.named('jar').get().archiveFile.get().asFile
+        def entries = zipTree(jarFile).matching { include 'dev/hoyin1600p/dynamichammer/mixin/*.class' }.files*.name
+        def config = new groovy.json.JsonSlurper().parse(file('src/main/resources/dynamichammer.mixins.json'))
+        def missing = config.mixins.findAll { !entries.contains(it + '.class') }
+        if (missing) throw new GradleException("${jarFile.name} is missing mixin classes: ${missing}")
+    }
+}
+tasks.named('check') { dependsOn verifyMixinClasses }
 
 processResources {
     inputs.property 'version', project.version

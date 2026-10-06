@@ -58,7 +58,7 @@ the server.
 - The client sends only a requested size, offset, and originating hotbar slot. It does not write authoritative hammer NBT.
 - The server verifies that the same slot is still selected, verifies that the item is a hammer, recalculates its jewel-derived maximum, clamps the request, writes the settings to the hammer ItemStack, and synchronizes the inventory back to the client.
 - Because the settings live on the ItemStack, they follow the hammer through drops, containers, trades, death drops, and another player picking it up. Normal copies of the stack also copy its configuration.
-- This build supports the main hand and the CMA Vault Hunters variants based on `3.21.5.6573`, `3.21.6.6884`, `3.21.62`, and `20.0.3-remastered.6909`. The hard maximum is 17 × 17 and the server also enforces the smaller limit supplied by the hammer's current attributes.
+- This build supports the main hand and Vault Hunters `20.0.3-remastered.6883` and `3.21.6.6884` (the newest files on CurseForge), plus pack builds such as `3.21.62` that add a context overload of the hammer method. The hard maximum is 17 × 17 and the server also enforces the smaller limit supplied by the hammer's current attributes.
 - Server tools or plugins that deliberately strip unknown item NBT will remove Dynamic Hammer's saved width, height, and resize-anchor tags.
 
 ## Performance
@@ -77,7 +77,11 @@ Run:
 .\gradlew.bat build
 ```
 
-The build locates the `the_vault` JAR in the VaultCrafters PrismLauncher instance. On another setup, provide its path through the `VAULT_HUNTERS_JAR` environment variable. The output JAR is written to `build/libs`.
+Vault Hunters comes from CurseForge through [CurseMaven](https://www.cursemaven.com/), so a clean clone builds with no local files. The build compiles against the newest Remastered file, and `check` also compiles against the newest regular 3rd Edition file and confirms that both hammer mixins are in the jar. The file ids are in `gradle.properties`. The output JAR is written to `build/libs`.
+
+To build against a local Vault Hunters jar while developing, pass `-Pvault_jar=path/to/the_vault.jar`. To also compile-check a pack build that is not on CurseForge, set `asgard_vault_jar=path/to/the_vault.jar` in `~/.gradle/gradle.properties`. Never commit either setting.
+
+If a Vault Hunters update changes the hammer method, the game still starts: Dynamic Hammer logs a warning and hammers keep Vault Hunters' default area until Dynamic Hammer is updated.
 
 ## License
 
