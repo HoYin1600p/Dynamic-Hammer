@@ -26,10 +26,12 @@ public final class HammerPresetScreen extends Screen {
     @Override
     protected void init() {
         int left = this.width / 2 - 190;
-        int right = this.width / 2 + 190;
+        // init() also runs when the rows are rebuilt or the window resizes: keep what the player typed.
+        String typed = this.nameBox == null ? "" : this.nameBox.getValue();
         this.nameBox = new EditBox(this.font, left, 38, 250, 20,
                 new TranslatableComponent("screen.dynamichammer.presets.name"));
         this.nameBox.setMaxLength(64);
+        this.nameBox.setValue(typed);
         addRenderableWidget(nameBox);
         addRenderableWidget(new Button(left + 258, 38, 122, 20,
                 new TranslatableComponent("screen.dynamichammer.presets.save"), button -> savePreset()));

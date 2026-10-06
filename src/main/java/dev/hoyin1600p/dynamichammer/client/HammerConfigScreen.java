@@ -110,13 +110,11 @@ public final class HammerConfigScreen extends Screen {
         heightRadius = Mth.clamp(preset.heightRadius, 1, maximumRadius);
         offsetRight = Mth.clamp(preset.offsetRight, -widthRadius, widthRadius);
         offsetUp = Mth.clamp(preset.offsetUp, -heightRadius, heightRadius);
-        customMask = preset.maskCopy();
+        // normalizeCustomMask returns null for a mask it cannot use; the preset is then a plain rectangle.
+        customMask = HammerSettings.normalizeCustomMask(preset.maskCopy(), widthRadius, heightRadius,
+                -offsetRight, -offsetUp);
         customShape = customMask != null;
         shapeEditing = false;
-        if (customShape) {
-            customMask = HammerSettings.normalizeCustomMask(customMask, widthRadius, heightRadius,
-                    -offsetRight, -offsetUp);
-        }
         updateShapeButton();
     }
 
