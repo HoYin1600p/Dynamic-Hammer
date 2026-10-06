@@ -18,6 +18,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientEvents {
@@ -35,6 +36,7 @@ public final class ClientEvents {
     public static final class ModBus {
         @SubscribeEvent
         public static void onClientSetup(FMLClientSetupEvent event) {
+            DynamicHammerClientConfig.load(FMLPaths.CONFIGDIR.get());
             ClientRegistry.registerKeyBinding(OPEN_CONFIG);
             event.enqueueWork(() -> UpdateNoticeService.initialize(
                     DynamicHammer.MOD_ID,

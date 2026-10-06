@@ -31,11 +31,14 @@ Dynamic Hammer includes an optional, client-only update notifier. It checks the
 project's raw GitHub `update.json` asynchronously and fails closed when the
 network or manifest is unavailable. It never downloads or installs files.
 
-The client config is stored in `config/dynamichammer-client.toml`:
+The client config is stored in `config/dynamichammer-client.json`:
 
-- `updates.checkForUpdates` is enabled by default.
-- `updates.updateTypes` defaults to `CRITICAL`; set it to `ALL` to include
-  normal notices.
+- `checkForUpdates` is `true` by default.
+- `updateTypes` defaults to `CRITICAL`; set it to `ALL` to include normal
+  notices.
+
+Settings from the older `dynamichammer-client.toml` are carried over the first
+time the JSON file is created.
 
 The settings can also be changed immediately with client commands:
 

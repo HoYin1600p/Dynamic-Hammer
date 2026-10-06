@@ -48,7 +48,7 @@ project's raw GitHub manifest asynchronously and fails closed if the network or
 manifest is unavailable. It never downloads or installs updates.
 
 Update checks are enabled by default and show critical notices only. Set
-`updates.updateTypes` to `ALL` in `dynamichammer-client.toml` to include normal
+`updateTypes` to `ALL` in `dynamichammer-client.json` to include normal
 notices. You can change the setting immediately with `/dynamichammer updates
 on`, `/dynamichammer updates off`, `/dynamichammer updates critical`, or
 `/dynamichammer updates all`; `/dynamichammer updates status` reports the

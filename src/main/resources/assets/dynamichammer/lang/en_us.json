@@ -24,5 +24,10 @@
   "dynamichammer.update.available": "%s Update Available",
   "dynamichammer.update.message": " - %s",
   "dynamichammer.update.download": " [Download on CurseForge]",
-  "dynamichammer.update.download_tooltip": "Open the %s CurseForge page"
+  "dynamichammer.update.download_tooltip": "Open the %s CurseForge page",
+  "dynamichammer.command.updates.status": "[Dynamic Hammer] Update checks %s; update types: %s",
+  "dynamichammer.command.updates.toggled": "[Dynamic Hammer] Update checks %s immediately.",
+  "dynamichammer.command.updates.filter": "[Dynamic Hammer] Update types set to %s immediately.",
+  "dynamichammer.command.updates.enabled": "enabled",
+  "dynamichammer.command.updates.disabled": "disabled"
 }
