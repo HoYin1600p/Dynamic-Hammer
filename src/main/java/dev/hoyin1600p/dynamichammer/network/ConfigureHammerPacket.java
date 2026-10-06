@@ -9,18 +9,36 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 public record ConfigureHammerPacket(int widthRadius, int heightRadius, int offsetRight, int offsetUp,
-                                    int selectedSlot) {
+                                    int selectedSlot, long[] customMask) {
     public static void encode(ConfigureHammerPacket packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.widthRadius);
         buffer.writeVarInt(packet.heightRadius);
         buffer.writeInt(packet.offsetRight);
         buffer.writeInt(packet.offsetUp);
         buffer.writeByte(packet.selectedSlot);
+        long[] mask = packet.customMask == null ? new long[0] : packet.customMask;
+        buffer.writeVarInt(mask.length);
+        for (long word : mask) {
+            buffer.writeLong(word);
+        }
     }
 
     public static ConfigureHammerPacket decode(FriendlyByteBuf buffer) {
-        return new ConfigureHammerPacket(buffer.readVarInt(), buffer.readVarInt(), buffer.readInt(), buffer.readInt(),
-                buffer.readUnsignedByte());
+        int widthRadius = buffer.readVarInt();
+        int heightRadius = buffer.readVarInt();
+        int offsetRight = buffer.readInt();
+        int offsetUp = buffer.readInt();
+        int selectedSlot = buffer.readUnsignedByte();
+        int maskLength = buffer.readVarInt();
+        if (maskLength < 0 || maskLength > HammerSettings.MASK_LONG_COUNT) {
+            throw new IllegalArgumentException("Invalid Dynamic Hammer custom mask length");
+        }
+        long[] customMask = maskLength == 0 ? null : new long[maskLength];
+        for (int index = 0; index < maskLength; index++) {
+            customMask[index] = buffer.readLong();
+        }
+        return new ConfigureHammerPacket(widthRadius, heightRadius, offsetRight, offsetUp,
+                selectedSlot, customMask);
     }
 
     public static void handle(ConfigureHammerPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
@@ -33,7 +51,8 @@ public record ConfigureHammerPacket(int widthRadius, int heightRadius, int offse
             }
             ItemStack stack = player.getInventory().getItem(packet.selectedSlot);
             HammerSettings.Configuration configured = HammerSettings.configure(stack,
-                    packet.widthRadius, packet.heightRadius, packet.offsetRight, packet.offsetUp);
+                    packet.widthRadius, packet.heightRadius, packet.offsetRight, packet.offsetUp,
+                    packet.customMask);
             if (!configured.hammer()) {
                 return;
             }

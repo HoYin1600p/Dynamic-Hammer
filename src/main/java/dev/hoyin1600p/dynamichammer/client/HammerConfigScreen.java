@@ -16,10 +16,12 @@ public final class HammerConfigScreen extends Screen {
     private static final int CANVAS_SIZE = CANVAS_RADIUS * 2 + 1;
     private static final int GRID_TOP = 62;
     private static final int MIN_BOTTOM_MARGIN = 5;
-    private static final int CONTENT_BELOW_GRID = 54;
+    private static final int CONTENT_BELOW_GRID = 78;
     private static final int CELL_BORDER_COLOR = 0xFF090B0E;
     private static final int SELECTED_COLOR = 0xFFFFCC33;
     private static final int MINED_COLOR = 0xFF2E9B4F;
+    private static final int CUSTOM_OUTLINE_COLOR = 0xFF3A9DFF;
+    private static final int CUSTOM_EXCLUDED_COLOR = 0xFF343A42;
     private static final int AVAILABLE_COLOR = 0xFF505863;
     private static final int UNAVAILABLE_COLOR = 0xFF272B31;
     private final ItemStack stack;
@@ -29,6 +31,10 @@ public final class HammerConfigScreen extends Screen {
     private int heightRadius;
     private int offsetRight;
     private int offsetUp;
+    private long[] customMask;
+    private boolean customShape;
+    private boolean shapeEditing;
+    private Button shapeButton;
     private int gridLeft;
     private int gridTop;
     private int gridPixels;
@@ -44,6 +50,11 @@ public final class HammerConfigScreen extends Screen {
         this.heightRadius = configuration.heightRadius();
         this.offsetRight = configuration.offsetRight();
         this.offsetUp = configuration.offsetUp();
+        this.customMask = configuration.customMask();
+        this.customShape = configuration.customShape();
+        if (customShape) {
+            HammerSettings.setMaskBit(customMask, -offsetRight, -offsetUp, true);
+        }
     }
 
     @Override
@@ -67,7 +78,15 @@ public final class HammerConfigScreen extends Screen {
         addRenderableWidget(new Button(centerX + 92, 32, 20, 20, new TextComponent("+"),
                 button -> resizeHeight(1)));
 
-        int buttonsY = gridTop + gridPixels + 34;
+        int shapeButtonY = gridTop + gridPixels + 30;
+        this.shapeButton = addRenderableWidget(new Button(centerX - 104, shapeButtonY, 208, 20,
+                shapeButtonText(), button -> toggleShapeEditing()));
+
+        addRenderableWidget(new Button(this.width - 112, 32, 100, 20,
+                new TranslatableComponent("screen.dynamichammer.presets.button"),
+                button -> minecraft.setScreen(new HammerPresetScreen(this))));
+
+        int buttonsY = gridTop + gridPixels + 54;
         addRenderableWidget(new Button(centerX - 104, buttonsY, 100, 20,
                 new TranslatableComponent("screen.dynamichammer.apply"), button -> applyAndClose()));
         addRenderableWidget(new Button(centerX + 4, buttonsY, 100, 20,
@@ -76,13 +95,34 @@ public final class HammerConfigScreen extends Screen {
 
     private void applyAndClose() {
         ModNetwork.CHANNEL.sendToServer(new ConfigureHammerPacket(
-                widthRadius, heightRadius, offsetRight, offsetUp, selectedSlot));
+                widthRadius, heightRadius, offsetRight, offsetUp, selectedSlot,
+                customShape ? customMask : null));
         onClose();
+    }
+
+    HammerPresets.Preset createPreset(String name) {
+        return new HammerPresets.Preset(name, widthRadius, heightRadius, offsetRight, offsetUp,
+                customShape ? customMask : null);
+    }
+
+    void applyPreset(HammerPresets.Preset preset) {
+        widthRadius = Mth.clamp(preset.widthRadius, 1, maximumRadius);
+        heightRadius = Mth.clamp(preset.heightRadius, 1, maximumRadius);
+        offsetRight = Mth.clamp(preset.offsetRight, -widthRadius, widthRadius);
+        offsetUp = Mth.clamp(preset.offsetUp, -heightRadius, heightRadius);
+        customMask = preset.maskCopy();
+        customShape = customMask != null;
+        shapeEditing = false;
+        if (customShape) {
+            customMask = HammerSettings.normalizeCustomMask(customMask, widthRadius, heightRadius,
+                    -offsetRight, -offsetUp);
+        }
+        updateShapeButton();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+        if (button == 0 || button == 1) {
             int column = (int) ((mouseX - gridLeft) / cellPixels);
             int row = (int) ((mouseY - gridTop) / cellPixels);
             if (mouseX >= gridLeft && mouseY >= gridTop && column >= 0 && row >= 0
@@ -90,8 +130,11 @@ public final class HammerConfigScreen extends Screen {
                 int clickedRight = column - CANVAS_RADIUS;
                 int clickedUp = CANVAS_RADIUS - row;
                 if (isAvailable(clickedRight, clickedUp) && isInsideSelection(clickedRight, clickedUp)) {
-                    offsetRight = -clickedRight;
-                    offsetUp = -clickedUp;
+                    if (button == 0 && (shapeEditing || hasControlDown())) {
+                        toggleMaskCell(clickedRight, clickedUp);
+                    } else {
+                        selectStrikeCell(clickedRight, clickedUp);
+                    }
                     return true;
                 }
             }
@@ -117,7 +160,9 @@ public final class HammerConfigScreen extends Screen {
                 new TranslatableComponent("screen.dynamichammer.center", -offsetRight, -offsetUp),
                 centerX, gridBottom + 6, 0xFFFFFF);
         drawCenteredString(poseStack, this.font,
-                new TranslatableComponent("screen.dynamichammer.instructions"),
+                new TranslatableComponent(shapeEditing
+                        ? "screen.dynamichammer.instructions_shape"
+                        : "screen.dynamichammer.instructions"),
                 centerX, gridBottom + 18, 0xA0A0A0);
         super.render(poseStack, mouseX, mouseY, partialTick);
     }
@@ -131,11 +176,13 @@ public final class HammerConfigScreen extends Screen {
                 int relativeRight = column - CANVAS_RADIUS;
                 boolean available = isAvailable(relativeRight, relativeUp);
                 boolean selected = relativeRight == displayedRight && relativeUp == displayedUp;
-                boolean mined = available
-                        && Math.abs(relativeRight) <= widthRadius
-                        && Math.abs(relativeUp) <= heightRadius;
+                boolean insideSelection = isInsideSelection(relativeRight, relativeUp);
+                boolean customIncluded = !customShape
+                        || HammerSettings.maskContains(customMask, relativeRight, relativeUp);
+                boolean mined = available && insideSelection && customIncluded;
                 int color = selected ? SELECTED_COLOR
                         : mined ? MINED_COLOR
+                        : available && insideSelection && customShape ? CUSTOM_EXCLUDED_COLOR
                         : available ? AVAILABLE_COLOR
                         : UNAVAILABLE_COLOR;
                 int x = gridLeft + column * cellPixels;
@@ -147,6 +194,12 @@ public final class HammerConfigScreen extends Screen {
                     fill(poseStack, x + 1, y + 1, right - 1, bottom - 1, color);
                 } else {
                     fill(poseStack, x, y, right, bottom, color);
+                }
+                if (customShape && customIncluded && available && insideSelection && cellPixels > 4) {
+                    fill(poseStack, x + 1, y + 1, right - 1, y + 2, CUSTOM_OUTLINE_COLOR);
+                    fill(poseStack, x + 1, bottom - 2, right - 1, bottom - 1, CUSTOM_OUTLINE_COLOR);
+                    fill(poseStack, x + 1, y + 1, x + 2, bottom - 1, CUSTOM_OUTLINE_COLOR);
+                    fill(poseStack, right - 2, y + 1, right - 1, bottom - 1, CUSTOM_OUTLINE_COLOR);
                 }
             }
         }
@@ -162,14 +215,76 @@ public final class HammerConfigScreen extends Screen {
 
     private void resizeWidth(int direction) {
         int newRadius = Mth.clamp(widthRadius + direction, 1, maximumRadius);
+        if (newRadius == widthRadius) {
+            return;
+        }
         offsetRight = HammerSettings.preserveEdgeOffset(widthRadius, newRadius, offsetRight);
         widthRadius = newRadius;
+        clearCustomShape();
     }
 
     private void resizeHeight(int direction) {
         int newRadius = Mth.clamp(heightRadius + direction, 1, maximumRadius);
+        if (newRadius == heightRadius) {
+            return;
+        }
         offsetUp = HammerSettings.preserveEdgeOffset(heightRadius, newRadius, offsetUp);
         heightRadius = newRadius;
+        clearCustomShape();
+    }
+
+    private void toggleShapeEditing() {
+        if (!customShape) {
+            customMask = HammerSettings.fullMask(widthRadius, heightRadius);
+            customShape = true;
+        }
+        shapeEditing = !shapeEditing;
+        updateShapeButton();
+    }
+
+    private void toggleMaskCell(int relativeRight, int relativeUp) {
+        if (!customShape) {
+            customMask = HammerSettings.fullMask(widthRadius, heightRadius);
+            customShape = true;
+        }
+        int strikeRight = -offsetRight;
+        int strikeUp = -offsetUp;
+        if (relativeRight == strikeRight && relativeUp == strikeUp) {
+            HammerSettings.setMaskBit(customMask, relativeRight, relativeUp, true);
+            return;
+        }
+        boolean enabled = HammerSettings.maskContains(customMask, relativeRight, relativeUp);
+        HammerSettings.setMaskBit(customMask, relativeRight, relativeUp, !enabled);
+        updateShapeButton();
+    }
+
+    private void selectStrikeCell(int relativeRight, int relativeUp) {
+        offsetRight = -relativeRight;
+        offsetUp = -relativeUp;
+        if (customShape) {
+            HammerSettings.setMaskBit(customMask, relativeRight, relativeUp, true);
+        }
+    }
+
+    private void clearCustomShape() {
+        customMask = null;
+        customShape = false;
+        shapeEditing = false;
+        updateShapeButton();
+    }
+
+    private void updateShapeButton() {
+        if (shapeButton != null) {
+            shapeButton.setMessage(shapeButtonText());
+        }
+    }
+
+    private TranslatableComponent shapeButtonText() {
+        return new TranslatableComponent(shapeEditing
+                ? "screen.dynamichammer.custom_shape_on"
+                : customShape
+                ? "screen.dynamichammer.custom_shape_saved"
+                : "screen.dynamichammer.custom_shape_off");
     }
 
     @Override

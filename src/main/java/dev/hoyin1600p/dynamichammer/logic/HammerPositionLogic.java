@@ -49,6 +49,7 @@ public final class HammerPositionLogic {
                     int currentHorizontal = horizontal;
                     int currentVertical = vertical++;
                     if (vertical > heightRadius) { vertical = -heightRadius; horizontal++; }
+                    if (!configuration.includes(currentHorizontal, currentVertical)) continue;
                     BlockPos pos = origin.relative(right, currentHorizontal + offsetRight)
                             .relative(up, currentVertical + offsetUp);
                     if (pos.getY() < world.getMinBuildHeight() || pos.getY() >= world.getMaxBuildHeight()) continue;

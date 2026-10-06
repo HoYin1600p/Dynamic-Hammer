@@ -12,6 +12,13 @@ The hammer's jewel-derived maximum remains the server-controlled limit. Dynamic 
 - The highlighted mining footprint always stays centered on the 17 × 17 canvas. Changing the width or height changes its centered size and shape; moving the strike point never moves or clips the footprint preview.
 - Click a cell inside the highlighted footprint to choose where the struck block sits within it. The GUI shows that block at its actual position and converts it to Vault Hunters' opposite-signed internal area offset when saving it.
 - Hold Sneak and scroll to change both dimensions quickly.
+- Use **Edit Custom Shape** in the GUI to toggle individual blocks in the
+  footprint. Selected blocks have a blue outline. **Ctrl + Click** toggles a
+  block without first enabling edit mode, and right-click moves the strike
+  point while edit mode is active.
+- A custom shape is stored on the hammer with its other settings. Changing the
+  hammer width or height in the GUI or with Sneak + Scroll clears the custom
+  shape back to the complete rectangle.
 - Vault Hunters' existing Sneak + Arrow Key center controls continue to work.
 - Resizing preserves the targeted block's distance from its nearest selected edges. A target on the left edge stays on the left edge, and a target one block above the bottom stays one block above the bottom whenever the resized dimensions can represent that position.
 - The targeted block is always kept inside the configured footprint, including when an older Vault Hunters offset lies beyond a newly reduced size.

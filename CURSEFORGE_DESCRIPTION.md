@@ -17,6 +17,10 @@ Vault Hunters hammers can reach a large area as hammering jewels are added, but 
 - Open the configuration screen with a rebindable hotkey, set to **F8** by default.
 - Keep the existing Vault Hunters **Sneak + Arrow Keys** controls for moving the strike point.
 - Hold **Sneak** and use the mouse wheel to resize the hammer quickly.
+- Toggle individual blocks in the hammer face to create a custom mining shape.
+- See active custom-shape blocks with a blue outline; use **Ctrl + Click** as a
+  quick toggle or enable the GUI's custom-shape editing mode.
+- Keep the custom shape on the hammer until its width or height is changed.
 - Keep the strike point inside the selected area when the hammer is resized.
 - Preserve edge-relative placement, so a strike point on the left, right, top, or bottom edge stays anchored to that edge when possible.
 - Display the full 17 × 17 configuration canvas with uniform cells, a centered footprint, and dimmed unavailable cells.

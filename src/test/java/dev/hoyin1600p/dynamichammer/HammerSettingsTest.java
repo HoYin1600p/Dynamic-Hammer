@@ -3,6 +3,8 @@ package dev.hoyin1600p.dynamichammer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class HammerSettingsTest {
     @Test
@@ -33,5 +35,37 @@ final class HammerSettingsTest {
     @Test
     void keepsACenteredTargetCentered() {
         assertEquals(0, HammerSettings.preserveEdgeOffset(8, 3, 0));
+    }
+
+    @Test
+    void fullMaskIncludesEveryBlockInsideTheRectangleOnly() {
+        long[] mask = HammerSettings.fullMask(2, 1);
+
+        assertTrue(HammerSettings.maskContains(mask, -2, -1));
+        assertTrue(HammerSettings.maskContains(mask, 2, 1));
+        assertFalse(HammerSettings.maskContains(mask, 3, 0));
+        assertFalse(HammerSettings.maskContains(mask, 0, 2));
+    }
+
+    @Test
+    void individualMaskCellsCanBeDisabledAndEnabled() {
+        long[] mask = HammerSettings.fullMask(1, 1);
+
+        HammerSettings.setMaskBit(mask, -1, 1, false);
+        assertFalse(HammerSettings.maskContains(mask, -1, 1));
+        HammerSettings.setMaskBit(mask, -1, 1, true);
+        assertTrue(HammerSettings.maskContains(mask, -1, 1));
+    }
+
+    @Test
+    void normalizingMaskClipsCellsAndForcesTheStrikeCellOn() {
+        long[] mask = HammerSettings.fullMask(8, 8);
+        HammerSettings.setMaskBit(mask, 1, -1, false);
+
+        long[] normalized = HammerSettings.normalizeCustomMask(mask, 2, 2, 1, -1);
+
+        assertTrue(HammerSettings.maskContains(normalized, 1, -1));
+        assertTrue(HammerSettings.maskContains(normalized, 2, 2));
+        assertFalse(HammerSettings.maskContains(normalized, 3, 0));
     }
 }

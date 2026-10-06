@@ -5,9 +5,20 @@
   "screen.dynamichammer.width": "Width: %s blocks",
   "screen.dynamichammer.height": "Height: %s blocks",
   "screen.dynamichammer.center": "Center: right %s, up %s",
-  "screen.dynamichammer.instructions": "Click an available grid block to choose the center",
+  "screen.dynamichammer.instructions": "Click to move the center; Ctrl+Click toggles a custom block",
+  "screen.dynamichammer.instructions_shape": "Custom shape: click toggles blocks; right-click moves the center",
+  "screen.dynamichammer.custom_shape_off": "Edit Custom Shape: Off",
+  "screen.dynamichammer.custom_shape_on": "Edit Custom Shape: On",
+  "screen.dynamichammer.custom_shape_saved": "Edit Custom Shape: Saved",
   "screen.dynamichammer.apply": "Apply & Close",
   "screen.dynamichammer.cancel": "Cancel",
   "message.dynamichammer.hold_hammer": "Hold a Vault Hunters hammer to configure it",
-  "message.dynamichammer.size": "Hammer area: %s × %s"
+  "message.dynamichammer.size": "Hammer area: %s × %s",
+  "screen.dynamichammer.presets.button": "Presets",
+  "screen.dynamichammer.presets.title": "Hammer Presets",
+  "screen.dynamichammer.presets.name": "Preset name",
+  "screen.dynamichammer.presets.save": "Save current",
+  "screen.dynamichammer.presets.delete": "Delete",
+  "screen.dynamichammer.presets.back": "Back",
+  "screen.dynamichammer.presets.help": "Select a preset to load it, or enter a name to save the current hammer."
 }
