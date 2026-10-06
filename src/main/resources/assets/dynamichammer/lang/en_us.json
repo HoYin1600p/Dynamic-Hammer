@@ -20,5 +20,9 @@
   "screen.dynamichammer.presets.save": "Save current",
   "screen.dynamichammer.presets.delete": "Delete",
   "screen.dynamichammer.presets.back": "Back",
-  "screen.dynamichammer.presets.help": "Select a preset to load it, or enter a name to save the current hammer."
+  "screen.dynamichammer.presets.help": "Select a preset to load it, or enter a name to save the current hammer.",
+  "dynamichammer.update.available": "%s Update Available",
+  "dynamichammer.update.message": " - %s",
+  "dynamichammer.update.download": " [Download on CurseForge]",
+  "dynamichammer.update.download_tooltip": "Open the %s CurseForge page"
 }
