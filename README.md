@@ -58,7 +58,7 @@ the server.
 - The client sends only a requested size, offset, and originating hotbar slot. It does not write authoritative hammer NBT.
 - The server verifies that the same slot is still selected, verifies that the item is a hammer, recalculates its jewel-derived maximum, clamps the request, writes the settings to the hammer ItemStack, and synchronizes the inventory back to the client.
 - Because the settings live on the ItemStack, they follow the hammer through drops, containers, trades, death drops, and another player picking it up. Normal copies of the stack also copy its configuration.
-- This build supports the main hand and Vault Hunters `20.0.3-remastered.6883` and `3.21.6.6884` (the newest files on CurseForge), plus pack builds such as `3.21.62` that add a context overload of the hammer method. The hard maximum is 17 × 17 and the server also enforces the smaller limit supplied by the hammer's current attributes.
+- This build supports the main hand and Vault Hunters `22.0.2-remastered.7275` and `3.22.2.7276` (the newest files on CurseForge), the earlier `20.0.3-remastered.6883` and `3.21.6.6884` files, which have the same hammer method, plus pack builds such as `3.21.62` that add a context overload of the hammer method. The hard maximum is 17 × 17 and the server also enforces the smaller limit supplied by the hammer's current attributes.
 - Server tools or plugins that deliberately strip unknown item NBT will remove Dynamic Hammer's saved width, height, and resize-anchor tags.
 
 ## Performance
