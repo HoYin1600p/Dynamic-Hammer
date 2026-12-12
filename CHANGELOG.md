@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## 0.2.0
 
 - Added native Vault Hunters Options integration under **Options → Vault → QOL → Dynamic Hammer** (on Vault Hunters 3.22.2+ / 22.0.1-remastered+, degrading silently on older builds).
 - Added a Vault-styled Dynamic Hammer settings screen accessible from Vault Options and Forge's **Mods → Config** button, following Vault Hunters' active GUI styles and exposing held hammer controls, preset management, update badges, and update notice preferences.
