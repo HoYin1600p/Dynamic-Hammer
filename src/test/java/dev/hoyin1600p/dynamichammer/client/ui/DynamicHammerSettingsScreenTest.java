@@ -1,13 +1,12 @@
 package dev.hoyin1600p.dynamichammer.client.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNotice;
-import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
+import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeFilter;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -37,43 +36,6 @@ class DynamicHammerSettingsScreenTest {
                 return "Format error: " + template;
             }
         };
-    }
-
-    @Test
-    void acceptsHttpsCurseForgeDownloadUrls() {
-        assertTrue(UpdateNoticeService.isSafeDownloadUrl(DOWNLOAD_URL));
-        assertTrue(UpdateNoticeService.isSafeDownloadUrl(
-                "https://curseforge.com/minecraft/mc-mods/dynamic-hammers"));
-        assertTrue(UpdateNoticeService.isSafeDownloadUrl(
-                "https://media.curseforge.com/attachments/123/file.jar"));
-        assertTrue(UpdateNoticeService.isSafeDownloadUrl(
-                "HTTPS://WWW.CURSEFORGE.COM/minecraft/mc-mods/dynamic-hammers"));
-    }
-
-    @Test
-    void rejectsNonHttpsAndNonCurseForgeUrls() {
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "http://www.curseforge.com/minecraft/mc-mods/dynamic-hammers"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "https://evilcurseforge.com/minecraft/mc-mods/dynamic-hammers"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "https://curseforge.com.evil.com/minecraft/mc-mods/dynamic-hammers"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "https://example.com/download"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "https://curseforge.com@evil.com/download"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl("javascript:alert(1)"));
-    }
-
-    @Test
-    void rejectsNullBlankAndMalformedUrls() {
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(null));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(""));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl("   "));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl("not a valid url"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl("https://.curseforge.com/mod"));
-        assertFalse(UpdateNoticeService.isSafeDownloadUrl(
-                "  https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers  "));
     }
 
     @Test
@@ -139,5 +101,38 @@ class DynamicHammerSettingsScreenTest {
                 "Critical Update (v1.4.0)",
                 DynamicHammerSettingsScreen.formatUpdateBadgeLabel(whitespaceMessage, english)
         );
+    }
+
+    @Test
+    void formatsHammerPresetAndFilterSummaries() {
+        HammerSettings.Configuration nonHammer = new HammerSettings.Configuration(
+                false, 0, 0, 0, 0, 0, 0, null
+        );
+        HammerSettings.Configuration rectangular = new HammerSettings.Configuration(
+                true, 4, 2, 1, 0, 0, 10, null
+        );
+        HammerSettings.Configuration custom = new HammerSettings.Configuration(
+                true, 4, 3, 2, 0, 0, 10, HammerSettings.fullMask(3, 2)
+        );
+
+        assertEquals(
+                "Hold a Vault Hunters hammer in-game to configure its mining area.",
+                DynamicHammerSettingsScreen.formatHammerSummary(nonHammer, english)
+        );
+        assertEquals(
+                "Current area: 5 \u00D7 3",
+                DynamicHammerSettingsScreen.formatHammerSummary(rectangular, english)
+        );
+        assertEquals(
+                "Custom shape (7 \u00D7 5)",
+                DynamicHammerSettingsScreen.formatHammerSummary(custom, english)
+        );
+
+        assertEquals("No saved presets yet.", DynamicHammerSettingsScreen.formatPresetSummary(0, english));
+        assertEquals("1 saved preset", DynamicHammerSettingsScreen.formatPresetSummary(1, english));
+        assertEquals("4 saved presets", DynamicHammerSettingsScreen.formatPresetSummary(4, english));
+
+        assertEquals("Critical Only", DynamicHammerSettingsScreen.formatFilterLabel(UpdateNoticeFilter.CRITICAL, english));
+        assertEquals("All Updates", DynamicHammerSettingsScreen.formatFilterLabel(UpdateNoticeFilter.ALL, english));
     }
 }

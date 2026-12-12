@@ -1,7 +1,9 @@
-package dev.hoyin1600p.dynamichammer.client;
+package dev.hoyin1600p.dynamichammer.client.ui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.hoyin1600p.dynamichammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.client.config.HammerPresets;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
+import java.util.List;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,12 +11,9 @@ import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.util.FormattedCharSequence;
 
-import java.util.List;
-
-public final class HammerPresetScreen extends Screen {
+public final class HammerPresetScreen extends HammerChildScreen {
     private static final int ROW_HEIGHT = 28;
     private static final int ROWS = 8;
-    private final Screen parent;
     private final HammerConfigScreen hammerScreen;
     private final List<HammerPresets.Preset> presets;
     private EditBox nameBox;
@@ -32,8 +31,7 @@ public final class HammerPresetScreen extends Screen {
     }
 
     private HammerPresetScreen(Screen parent, HammerConfigScreen hammerScreen) {
-        super(new TranslatableComponent("screen.dynamichammer.presets.title"));
-        this.parent = parent;
+        super(new TranslatableComponent("screen.dynamichammer.presets.title"), parent);
         this.hammerScreen = hammerScreen;
         this.presets = HammerPresets.load();
     }
@@ -127,9 +125,7 @@ public final class HammerPresetScreen extends Screen {
             return;
         }
         this.hammerScreen.applyPreset(preset);
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
-        }
+        onClose();
     }
 
     private void deletePreset(HammerPresets.Preset preset) {
@@ -173,17 +169,5 @@ public final class HammerPresetScreen extends Screen {
             }
         }
         super.render(poseStack, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public void onClose() {
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return this.parent != null && this.parent.isPauseScreen();
     }
 }

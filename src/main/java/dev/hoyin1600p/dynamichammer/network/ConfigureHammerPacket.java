@@ -1,15 +1,58 @@
 package dev.hoyin1600p.dynamichammer.network;
 
-import dev.hoyin1600p.dynamichammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.network.NetworkEvent;
 
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 public record ConfigureHammerPacket(int widthRadius, int heightRadius, int offsetRight, int offsetUp,
                                     int selectedSlot, long[] customMask) {
+    public ConfigureHammerPacket {
+        customMask = customMask == null ? null : customMask.clone();
+    }
+
+    @Override
+    public long[] customMask() {
+        return customMask == null ? null : customMask.clone();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof ConfigureHammerPacket that)) {
+            return false;
+        }
+        return widthRadius == that.widthRadius
+                && heightRadius == that.heightRadius
+                && offsetRight == that.offsetRight
+                && offsetUp == that.offsetUp
+                && selectedSlot == that.selectedSlot
+                && Arrays.equals(customMask, that.customMask);
+    }
+
+    @Override
+    public int hashCode() {
+        int result = Objects.hash(widthRadius, heightRadius, offsetRight, offsetUp, selectedSlot);
+        return 31 * result + Arrays.hashCode(customMask);
+    }
+
+    @Override
+    public String toString() {
+        return "ConfigureHammerPacket[widthRadius=" + widthRadius
+                + ", heightRadius=" + heightRadius
+                + ", offsetRight=" + offsetRight
+                + ", offsetUp=" + offsetUp
+                + ", selectedSlot=" + selectedSlot
+                + ", customMask=" + Arrays.toString(customMask) + ']';
+    }
+
     public static void encode(ConfigureHammerPacket packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.widthRadius);
         buffer.writeVarInt(packet.heightRadius);
@@ -45,7 +88,7 @@ public record ConfigureHammerPacket(int widthRadius, int heightRadius, int offse
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
-            if (player == null || packet.selectedSlot < 0 || packet.selectedSlot >= 9
+            if (player == null || !ModNetwork.isValidHotbarSlot(packet.selectedSlot)
                     || player.getInventory().selected != packet.selectedSlot) {
                 return;
             }
@@ -56,8 +99,8 @@ public record ConfigureHammerPacket(int widthRadius, int heightRadius, int offse
             if (!configured.hammer()) {
                 return;
             }
-            ResizeHammerPacket.sync(player);
+            ModNetwork.syncInventory(player);
         });
-        NetworkCompletion.finish(context);
+        context.setPacketHandled(true);
     }
 }

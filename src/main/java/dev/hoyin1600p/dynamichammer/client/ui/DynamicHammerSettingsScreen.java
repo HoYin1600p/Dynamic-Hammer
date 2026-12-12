@@ -4,17 +4,17 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.hoyin1600p.dynamichammer.DynamicHammer;
-import dev.hoyin1600p.dynamichammer.HammerSettings;
-import dev.hoyin1600p.dynamichammer.client.ClientEvents;
-import dev.hoyin1600p.dynamichammer.client.DynamicHammerClientConfig;
-import dev.hoyin1600p.dynamichammer.client.HammerConfigScreen;
-import dev.hoyin1600p.dynamichammer.client.HammerPresetScreen;
-import dev.hoyin1600p.dynamichammer.client.HammerPresets;
+import dev.hoyin1600p.dynamichammer.client.config.DynamicHammerClientConfig;
+import dev.hoyin1600p.dynamichammer.client.config.HammerPresets;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNotice;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeFilter;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Supplier;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -32,7 +32,7 @@ import net.minecraftforge.fml.ModList;
 /**
  * Native Vault Hunters-styled settings screen for Dynamic Hammer.
  */
-public final class DynamicHammerSettingsScreen extends Screen {
+public final class DynamicHammerSettingsScreen extends HammerChildScreen {
     private static final int MAX_PANEL_WIDTH = 460;
     private static final int LINE_HEIGHT = 10;
     private static final int CARD_GAP = 5;
@@ -40,7 +40,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
     private static final int SCROLLBAR_WIDTH = 7;
     private static final int CONTROL_HEIGHT = 18;
 
-    private final Screen parent;
+    private final Supplier<String> openConfigKeyLabel;
     private final String versionBadge;
 
     private int panelX;
@@ -90,34 +90,27 @@ public final class DynamicHammerSettingsScreen extends Screen {
         UPDATE_FILTER
     }
 
-    private static final class RowItem {
-        final RowKind kind;
-        final String title;
-        final List<FormattedCharSequence> summaryLines;
-        final int y;
-        final int height;
-
-        RowItem(RowKind kind, String title, List<FormattedCharSequence> summaryLines, int y, int height) {
-            this.kind = kind;
-            this.title = title;
-            this.summaryLines = summaryLines;
-            this.y = y;
-            this.height = height;
-        }
+    private record RowItem(
+            RowKind kind,
+            String title,
+            List<FormattedCharSequence> summaryLines,
+            int y,
+            int height
+    ) {
     }
 
-    public DynamicHammerSettingsScreen(Screen parent) {
-        super(new TranslatableComponent("screen.dynamichammer.settings.title"));
-        this.parent = parent;
+    public DynamicHammerSettingsScreen(Screen parent, Supplier<String> openConfigKeyLabel) {
+        super(new TranslatableComponent("screen.dynamichammer.settings.title"), parent);
+        this.openConfigKeyLabel = Objects.requireNonNull(openConfigKeyLabel, "openConfigKeyLabel");
         this.versionBadge = resolveModVersion();
     }
 
-    public static Screen create(Screen parent) {
-        return new DynamicHammerSettingsScreen(parent);
+    public static Screen create(Screen parent, Supplier<String> openConfigKeyLabel) {
+        return new DynamicHammerSettingsScreen(parent, openConfigKeyLabel);
     }
 
-    public static void open(Screen parent) {
-        Minecraft.getInstance().setScreen(create(parent));
+    public static void open(Screen parent, Supplier<String> openConfigKeyLabel) {
+        Minecraft.getInstance().setScreen(create(parent, openConfigKeyLabel));
     }
 
     @Override
@@ -137,18 +130,16 @@ public final class DynamicHammerSettingsScreen extends Screen {
         int topChrome = 30;
         int bottomChrome = 36;
         int maxListH = Math.max(60, maxPanelH - topChrome - bottomChrome);
-
         int innerListW = panelW - 20;
         int fullContentW = Math.max(160, innerListW - 12);
+
         String hammerSummary = currentHammerSummary(readHeldHammer());
         measuredHammerSummary = hammerSummary;
 
         // First pass: measure without reserving scrollbar space.
         controlW = Math.min(104, Math.max(78, fullContentW / 3));
         totalContentHeight = measureRows(fullContentW, hammerSummary);
-
-        boolean needsScroll = totalContentHeight > maxListH;
-        if (needsScroll) {
+        if (totalContentHeight > maxListH) {
             contentW = Math.max(150, innerListW - 6 - SCROLLBAR_WIDTH - 4 - 6);
             controlW = Math.min(104, Math.max(76, contentW / 3));
             totalContentHeight = measureRows(contentW, hammerSummary);
@@ -170,103 +161,56 @@ public final class DynamicHammerSettingsScreen extends Screen {
         listH = Math.max(60, footerY - listY - 8);
         contentX = listX + 6;
         scrollbarX = listX + listW - SCROLLBAR_WIDTH - 4;
-
         maxScroll = Math.max(0.0, totalContentHeight - listH);
         scrollOffset = Mth.clamp(scrollOffset, 0.0, maxScroll);
+        layoutFooterButtons();
+    }
 
-        String defaultsText = I18n.get("screen.dynamichammer.settings.defaults");
-        String doneText = I18n.get("gui.done");
-        int defW = Math.max(76, this.font.width(defaultsText) + 18);
-        int doneW = Math.max(76, this.font.width(doneText) + 18);
+    private void layoutFooterButtons() {
+        int defW = Math.max(76, this.font.width(I18n.get("screen.dynamichammer.settings.defaults")) + 18);
+        int doneW = Math.max(76, this.font.width(I18n.get("gui.done")) + 18);
         btnDefaults = new Rect(panelX + 10, footerY, defW, 20);
         btnDone = new Rect(panelX + panelW - 10 - doneW, footerY, doneW, 20);
     }
 
     private int measureRows(int availableContentW, String hammerSummary) {
         rows.clear();
-        int y = 6;
         int actionTextW = Math.max(96, availableContentW - controlW - 26);
         int fullTextW = Math.max(120, availableContentW - 20);
-
-        // Section 1: Hammer Configuration
-        rows.add(new RowItem(
-                RowKind.SECTION_HEADER,
-                I18n.get("screen.dynamichammer.settings.section.hammer"),
-                List.of(),
-                y,
-                16
-        ));
-        y += 19;
-
-        RowItem hammerRow = buildCardRow(
-                RowKind.HELD_HAMMER,
-                I18n.get("screen.dynamichammer.settings.hammer.title"),
-                hammerSummary,
-                actionTextW,
-                y
-        );
-        rows.add(hammerRow);
-        y += hammerRow.height + CARD_GAP;
-
-        RowItem presetsRow = buildCardRow(
-                RowKind.SAVED_PRESETS,
-                I18n.get("screen.dynamichammer.settings.presets.title"),
-                formatPresetSummary(savedPresetCount),
-                actionTextW,
-                y
-        );
-        rows.add(presetsRow);
-        y += presetsRow.height + CARD_GAP;
-
-        String keyName = ClientEvents.OPEN_CONFIG.getTranslatedKeyMessage().getString();
-        RowItem controlsRow = buildCardRow(
-                RowKind.CONTROLS_HINT,
-                I18n.get("screen.dynamichammer.settings.controls.title"),
-                I18n.get("screen.dynamichammer.settings.controls.summary", keyName),
-                fullTextW,
-                y
-        );
-        rows.add(controlsRow);
-        y += controlsRow.height + SECTION_GAP;
-
-        // Section 2: Update Notifications
-        rows.add(new RowItem(
-                RowKind.SECTION_HEADER,
-                I18n.get("screen.dynamichammer.settings.section.updates"),
-                List.of(),
-                y,
-                16
-        ));
-        y += 19;
-
-        RowItem checkRow = buildCardRow(
-                RowKind.UPDATE_CHECKS,
-                I18n.get("screen.dynamichammer.settings.updates.check.title"),
-                I18n.get("screen.dynamichammer.settings.updates.check.summary"),
-                actionTextW,
-                y
-        );
-        rows.add(checkRow);
-        y += checkRow.height + CARD_GAP;
-
-        RowItem filterRow = buildCardRow(
-                RowKind.UPDATE_FILTER,
-                I18n.get("screen.dynamichammer.settings.updates.filter.title"),
-                I18n.get("screen.dynamichammer.settings.updates.filter.summary"),
-                actionTextW,
-                y
-        );
-        rows.add(filterRow);
-        y += filterRow.height + 6;
-
-        return y;
+        int y = addHammerSection(6, hammerSummary, actionTextW, fullTextW);
+        return addUpdatesSection(y, actionTextW);
     }
 
-    private RowItem buildCardRow(RowKind kind, String title, String summary, int wrapWidth, int y) {
+    private int addHammerSection(int y, String hammerSummary, int actionTextW, int fullTextW) {
+        y = addSectionHeader(y, "screen.dynamichammer.settings.section.hammer");
+        y = addCardRow(RowKind.HELD_HAMMER, "screen.dynamichammer.settings.hammer.title",
+                hammerSummary, actionTextW, y, CARD_GAP);
+        y = addCardRow(RowKind.SAVED_PRESETS, "screen.dynamichammer.settings.presets.title",
+                formatPresetSummary(savedPresetCount), actionTextW, y, CARD_GAP);
+        String keyLabel = openConfigKeyLabel.get();
+        String keyName = keyLabel == null ? "" : keyLabel;
+        return addCardRow(RowKind.CONTROLS_HINT, "screen.dynamichammer.settings.controls.title",
+                I18n.get("screen.dynamichammer.settings.controls.summary", keyName), fullTextW, y, SECTION_GAP);
+    }
+
+    private int addUpdatesSection(int y, int actionTextW) {
+        y = addSectionHeader(y, "screen.dynamichammer.settings.section.updates");
+        y = addCardRow(RowKind.UPDATE_CHECKS, "screen.dynamichammer.settings.updates.check.title",
+                I18n.get("screen.dynamichammer.settings.updates.check.summary"), actionTextW, y, CARD_GAP);
+        return addCardRow(RowKind.UPDATE_FILTER, "screen.dynamichammer.settings.updates.filter.title",
+                I18n.get("screen.dynamichammer.settings.updates.filter.summary"), actionTextW, y, 6);
+    }
+
+    private int addSectionHeader(int y, String titleKey) {
+        rows.add(new RowItem(RowKind.SECTION_HEADER, I18n.get(titleKey), List.of(), y, 16));
+        return y + 19;
+    }
+
+    private int addCardRow(RowKind kind, String titleKey, String summary, int wrapWidth, int y, int gapAfter) {
         List<FormattedCharSequence> lines = this.font.split(new TextComponent(summary), wrapWidth);
-        int textH = 19 + lines.size() * LINE_HEIGHT + 6;
-        int height = Math.max(36, textH);
-        return new RowItem(kind, title, lines, y, height);
+        int height = Math.max(36, 19 + lines.size() * LINE_HEIGHT + 6);
+        rows.add(new RowItem(kind, I18n.get(titleKey), lines, y, height));
+        return y + height + gapAfter;
     }
 
     @Override
@@ -282,7 +226,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
         }
 
         VaultUiTheme.Palette p = VaultUiTheme.currentPalette();
-        fill(pose, 0, 0, this.width, this.height, p.light() ? 0xFF28282C : 0xFF101014);
+        fill(pose, 0, 0, this.width, this.height, p.backdropArgb());
         VaultUiTheme.drawBeveledPanel(pose, panelX, panelY, panelW, panelH, p);
 
         renderHeader(pose, mouseX, mouseY, p);
@@ -298,57 +242,50 @@ public final class DynamicHammerSettingsScreen extends Screen {
         int tx = panelX + 12;
         int ty = headerY + 5;
         String titleStr = this.title.getString();
-        drawText(pose, titleStr, tx, ty, p.light() ? p.titleTextRgb() : p.sectionAccentRgb(), p);
+        VaultUiTheme.drawText(pose, this.font, titleStr, tx, ty,
+                p.light() ? p.titleTextRgb() : p.sectionAccentRgb(), p);
 
         int badgeX = tx + this.font.width(titleStr) + 8;
         if (!versionBadge.isEmpty()) {
             int bw = VaultUiTheme.drawPillBadge(
-                    pose, this.font, badgeX, headerY + 4, "v" + versionBadge,
-                    p.light() ? 0x3A5A8C : 0x7FB3FF, p
+                    pose, this.font, badgeX, headerY + 4, "v" + versionBadge, p.versionAccentRgb(), p
             );
             badgeX += bw + 5;
         }
+        renderUpdateBadge(pose, mouseX, mouseY, badgeX, p);
+    }
 
+    private void renderUpdateBadge(PoseStack pose, int mouseX, int mouseY, int badgeX, VaultUiTheme.Palette p) {
         UpdateNotice notice = UpdateNoticeService.currentNotice();
-        if (notice != null) {
-            int availW = (panelX + panelW - 12) - badgeX;
-            if (availW >= 36) {
-                boolean critical = notice.severity() == UpdateNotice.Severity.CRITICAL;
-                int accent = VaultUiTheme.updateAccentRgb(critical, p);
-                String fullLabel = formatUpdateBadgeLabel(notice, I18n::get);
-                String fitted = fitPillText(fullLabel, availW - 8);
-                int pillW = this.font.width(fitted) + 8;
-                int pillY = headerY + 4;
-                Rect rect = new Rect(badgeX, pillY, pillW, 11);
-                boolean hovered = rect.contains(mouseX, mouseY);
-                VaultUiTheme.drawInteractivePillBadge(pose, this.font, badgeX, pillY, fitted, accent, hovered, p);
-                updateBadgeRect = rect;
-                if (hovered) {
-                    hoveredUpdateNotice = notice;
-                }
-            }
+        int availW = (panelX + panelW - 12) - badgeX;
+        if (notice == null || availW < 36) {
+            return;
+        }
+        boolean critical = notice.severity() == UpdateNotice.Severity.CRITICAL;
+        int accent = VaultUiTheme.updateAccentRgb(critical, p);
+        String fitted = fitPillText(formatUpdateBadgeLabel(notice, I18n::get), availW - 8);
+        int pillW = this.font.width(fitted) + 8;
+        int pillY = headerY + 4;
+        Rect rect = new Rect(badgeX, pillY, pillW, 11);
+        boolean hovered = rect.contains(mouseX, mouseY);
+        VaultUiTheme.drawInteractivePillBadge(pose, this.font, badgeX, pillY, fitted, accent, hovered, p);
+        updateBadgeRect = rect;
+        if (hovered) {
+            hoveredUpdateNotice = notice;
         }
     }
 
-    private void renderList(
-            PoseStack pose,
-            int mouseX,
-            int mouseY,
-            HammerSettings.Configuration heldConfig,
-            VaultUiTheme.Palette p
-    ) {
+    private void renderList(PoseStack pose, int mouseX, int mouseY,
+            HammerSettings.Configuration heldConfig, VaultUiTheme.Palette p) {
         VaultUiTheme.drawInsetPanel(pose, listX, listY, listW, listH, p);
-
         boolean updatesEnabled = DynamicHammerClientConfig.updateChecksEnabled();
         UpdateNoticeFilter filter = DynamicHammerClientConfig.updateNoticeFilter();
-
         enableListScissor();
         try {
             int scrollPx = (int) Math.round(scrollOffset);
             boolean mouseInList = hit(mouseX, mouseY, listX + 1, listY + 1, listW - 2, listH - 2);
             int effMouseX = mouseInList ? mouseX : -10000;
             int effMouseY = mouseInList ? mouseY : -10000;
-
             for (RowItem row : rows) {
                 int ry = listY + row.y - scrollPx;
                 if (ry + row.height < listY - 4) {
@@ -357,48 +294,69 @@ public final class DynamicHammerSettingsScreen extends Screen {
                 if (ry > listY + listH + 4) {
                     break;
                 }
-                switch (row.kind) {
-                    case SECTION_HEADER -> VaultUiTheme.drawSectionHeader(
-                            pose, this.font, contentX + 2, ry + 4, contentW - 4, row.title, p
-                    );
-                    case HELD_HAMMER -> renderActionCard(
-                            pose, row, ry, effMouseX, effMouseY,
-                            I18n.get("screen.dynamichammer.settings.hammer.configure"),
-                            !heldConfig.hammer(), false, p
-                    );
-                    case SAVED_PRESETS -> renderActionCard(
-                            pose, row, ry, effMouseX, effMouseY,
-                            I18n.get("screen.dynamichammer.settings.presets.manage"),
-                            false, false, p
-                    );
-                    case CONTROLS_HINT -> renderInfoCard(pose, row, ry, p);
-                    case UPDATE_CHECKS -> renderToggleCard(pose, row, ry, effMouseX, effMouseY, updatesEnabled, p);
-                    case UPDATE_FILTER -> renderActionCard(
-                            pose, row, ry, effMouseX, effMouseY,
-                            filterLabel(filter),
-                            !updatesEnabled, !updatesEnabled, p
-                    );
-                }
+                renderRow(pose, row, ry, effMouseX, effMouseY, heldConfig, updatesEnabled, filter, p);
             }
         } finally {
             RenderSystem.disableScissor();
         }
-
         if (maxScroll > 0) {
             boolean overScrollbar = hit(mouseX, mouseY, scrollbarX - 1, listY + 3, SCROLLBAR_WIDTH + 2, listH - 6)
                     || draggingScrollbar;
-            VaultUiTheme.drawSlimScrollbar(
-                    pose,
-                    scrollbarX,
-                    listY + 3,
-                    listH - 6,
-                    scrollOffset,
-                    maxScroll,
-                    listH,
-                    totalContentHeight,
-                    overScrollbar,
-                    p
+            VaultUiTheme.drawSlimScrollbar(pose, scrollbarX, listY + 3, listH - 6,
+                    scrollOffset, maxScroll, listH, totalContentHeight, overScrollbar, p);
+        }
+    }
+
+    private void renderRow(
+            PoseStack pose,
+            RowItem row,
+            int ry,
+            int mouseX,
+            int mouseY,
+            HammerSettings.Configuration heldConfig,
+            boolean updatesEnabled,
+            UpdateNoticeFilter filter,
+            VaultUiTheme.Palette p
+    ) {
+        switch (row.kind) {
+            case SECTION_HEADER -> VaultUiTheme.drawSectionHeader(
+                    pose, this.font, contentX + 2, ry + 4, contentW - 4, row.title, p
             );
+            case HELD_HAMMER -> renderActionCard(
+                    pose, row, ry, mouseX, mouseY,
+                    I18n.get("screen.dynamichammer.settings.hammer.configure"),
+                    !heldConfig.hammer(), false, p
+            );
+            case SAVED_PRESETS -> renderActionCard(
+                    pose, row, ry, mouseX, mouseY,
+                    I18n.get("screen.dynamichammer.settings.presets.manage"),
+                    false, false, p
+            );
+            case CONTROLS_HINT -> renderCardBase(pose, row, ry, false, false, p);
+            case UPDATE_CHECKS -> renderToggleCard(pose, row, ry, mouseX, mouseY, updatesEnabled, p);
+            case UPDATE_FILTER -> renderActionCard(
+                    pose, row, ry, mouseX, mouseY,
+                    filterLabel(filter),
+                    !updatesEnabled, !updatesEnabled, p
+            );
+        }
+    }
+
+    private void renderCardBase(
+            PoseStack pose,
+            RowItem row,
+            int ry,
+            boolean hovered,
+            boolean dimTitle,
+            VaultUiTheme.Palette p
+    ) {
+        VaultUiTheme.drawCardFrame(pose, contentX, ry, contentW, row.height, hovered, p);
+        VaultUiTheme.drawText(pose, this.font, row.title, contentX + 10, ry + 7,
+                dimTitle ? p.summaryRgb() : p.labelRgb(), p);
+        int sy = ry + 19;
+        for (FormattedCharSequence line : row.summaryLines) {
+            VaultUiTheme.drawSeq(pose, this.font, line, contentX + 10, sy, p.summaryRgb(), p);
+            sy += LINE_HEIGHT;
         }
     }
 
@@ -414,17 +372,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
             VaultUiTheme.Palette p
     ) {
         boolean cardHovered = !dimText && hit(mouseX, mouseY, contentX, ry, contentW, row.height);
-        drawCardFrame(pose, contentX, ry, contentW, row.height, cardHovered, p);
-
-        int titleColor = dimText ? p.summaryRgb() : p.labelRgb();
-        drawText(pose, row.title, contentX + 10, ry + 7, titleColor, p);
-
-        int sy = ry + 19;
-        for (FormattedCharSequence line : row.summaryLines) {
-            drawSeq(pose, line, contentX + 10, sy, p.summaryRgb(), p);
-            sy += LINE_HEIGHT;
-        }
-
+        renderCardBase(pose, row, ry, cardHovered, dimText, p);
         Rect btn = controlRect(ry, row.height);
         boolean btnHovered = !buttonDisabled && btn.contains(mouseX, mouseY);
         VaultUiTheme.drawVaultButton(pose, this.font, btn.x, btn.y, btn.w, btn.h,
@@ -441,28 +389,10 @@ public final class DynamicHammerSettingsScreen extends Screen {
             VaultUiTheme.Palette p
     ) {
         boolean cardHovered = hit(mouseX, mouseY, contentX, ry, contentW, row.height);
-        drawCardFrame(pose, contentX, ry, contentW, row.height, cardHovered, p);
-
-        drawText(pose, row.title, contentX + 10, ry + 7, p.labelRgb(), p);
-        int sy = ry + 19;
-        for (FormattedCharSequence line : row.summaryLines) {
-            drawSeq(pose, line, contentX + 10, sy, p.summaryRgb(), p);
-            sy += LINE_HEIGHT;
-        }
-
+        renderCardBase(pose, row, ry, cardHovered, false, p);
         Rect ctrl = controlRect(ry, row.height);
-        boolean toggleHovered = ctrl.contains(mouseX, mouseY);
-        VaultUiTheme.drawPillToggle(pose, this.font, ctrl.x, ctrl.y, ctrl.w, ctrl.h, value, toggleHovered, p);
-    }
-
-    private void renderInfoCard(PoseStack pose, RowItem row, int ry, VaultUiTheme.Palette p) {
-        drawCardFrame(pose, contentX, ry, contentW, row.height, false, p);
-        drawText(pose, row.title, contentX + 10, ry + 7, p.labelRgb(), p);
-        int sy = ry + 19;
-        for (FormattedCharSequence line : row.summaryLines) {
-            drawSeq(pose, line, contentX + 10, sy, p.summaryRgb(), p);
-            sy += LINE_HEIGHT;
-        }
+        VaultUiTheme.drawPillToggle(pose, this.font, ctrl.x, ctrl.y, ctrl.w, ctrl.h,
+                value, ctrl.contains(mouseX, mouseY), p);
     }
 
     private void renderFooter(PoseStack pose, int mouseX, int mouseY, VaultUiTheme.Palette p) {
@@ -494,119 +424,150 @@ public final class DynamicHammerSettingsScreen extends Screen {
         String hint = UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl())
                 ? I18n.get("screen.dynamichammer.settings.update.tooltip.click")
                 : null;
-        int hintRgb = p.light() ? 0x1A6B8A : 0x55FFFF;
         VaultUiTheme.drawTooltipBox(
                 pose, this.font, mouseX, mouseY, panelX, panelY, panelW, panelH,
-                header, headerRgb, body, hint, hintRgb, p
+                header, headerRgb, body, hint, p.linkHintRgb(), p
         );
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Header update badge -> confirm & open CurseForge download page
-        if (button == 0 && updateBadgeRect != null && updateBadgeRect.contains(mouseX, mouseY)) {
-            UpdateNotice notice = UpdateNoticeService.currentNotice();
-            if (notice != null && UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl()) && this.minecraft != null) {
-                playClick();
-                String url = notice.downloadUrl();
-                this.minecraft.setScreen(new ConfirmLinkScreen(confirmed -> {
-                    if (confirmed) {
-                        Util.getPlatform().openUri(url);
-                    }
-                    if (this.minecraft != null) {
-                        this.minecraft.setScreen(this);
-                    }
-                }, url, true));
-                return true;
-            }
-        }
-
-        // Footer buttons
-        if (button == 0) {
-            if (btnDefaults != null && btnDefaults.contains(mouseX, mouseY)) {
-                playClick();
-                resetToDefaults();
-                return true;
-            }
-            if (btnDone != null && btnDone.contains(mouseX, mouseY)) {
-                playClick();
-                onClose();
-                return true;
-            }
-        }
-
-        // Scrollbar drag or track jump
-        if (button == 0 && maxScroll > 0
-                && hit(mouseX, mouseY, scrollbarX - 2, listY + 3, SCROLLBAR_WIDTH + 4, listH - 6)) {
-            draggingScrollbar = true;
-            scrollbarDragStartY = mouseY;
-            double trackH = Math.max(1, listH - 6);
-            double fraction = Mth.clamp((mouseY - (listY + 3)) / trackH, 0.0, 1.0);
-            scrollOffset = Mth.clamp(fraction * maxScroll, 0.0, maxScroll);
-            scrollbarDragStartOffset = scrollOffset;
+        if (handleUpdateBadgeClick(mouseX, mouseY, button)
+                || handleFooterClick(mouseX, mouseY, button)
+                || handleScrollbarClick(mouseX, mouseY, button)
+                || handleRowClick(mouseX, mouseY, button)) {
             return true;
         }
-
-        // Rows inside viewport
-        if (hit(mouseX, mouseY, listX + 1, listY + 1, listW - 2, listH - 2)) {
-            int scrollPx = (int) Math.round(scrollOffset);
-            for (RowItem row : rows) {
-                int ry = listY + row.y - scrollPx;
-                if (mouseY < ry || mouseY >= ry + row.height) {
-                    continue;
-                }
-                Rect ctrl = controlRect(ry, row.height);
-                if (row.kind == RowKind.HELD_HAMMER && button == 0 && ctrl.contains(mouseX, mouseY)) {
-                    if (this.minecraft != null && this.minecraft.player != null) {
-                        ItemStack stack = this.minecraft.player.getMainHandItem();
-                        if (!stack.isEmpty() && HammerSettings.configuration(stack).hammer()) {
-                            playClick();
-                            this.minecraft.setScreen(new HammerConfigScreen(
-                                    stack, this.minecraft.player.getInventory().selected, this
-                            ));
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-                if (row.kind == RowKind.SAVED_PRESETS && button == 0 && ctrl.contains(mouseX, mouseY)) {
-                    if (this.minecraft != null) {
-                        playClick();
-                        this.minecraft.setScreen(new HammerPresetScreen(this));
-                        return true;
-                    }
-                    return false;
-                }
-                if (row.kind == RowKind.UPDATE_CHECKS && button == 0 && ctrl.contains(mouseX, mouseY)) {
-                    playClick();
-                    boolean next = !DynamicHammerClientConfig.updateChecksEnabled();
-                    DynamicHammerClientConfig.setUpdateChecksEnabled(next);
-                    UpdateNoticeService.setEnabled(next);
-                    return true;
-                }
-                if (row.kind == RowKind.UPDATE_FILTER && (button == 0 || button == 1)
-                        && ctrl.contains(mouseX, mouseY)
-                        && DynamicHammerClientConfig.updateChecksEnabled()) {
-                    playClick();
-                    UpdateNoticeFilter current = DynamicHammerClientConfig.updateNoticeFilter();
-                    UpdateNoticeFilter next = current == UpdateNoticeFilter.CRITICAL
-                            ? UpdateNoticeFilter.ALL
-                            : UpdateNoticeFilter.CRITICAL;
-                    DynamicHammerClientConfig.setUpdateNoticeFilter(next);
-                    UpdateNoticeService.setFilter(next);
-                    return true;
-                }
-            }
-        }
-
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean handleUpdateBadgeClick(double mouseX, double mouseY, int button) {
+        if (button != 0 || updateBadgeRect == null || !updateBadgeRect.contains(mouseX, mouseY)) {
+            return false;
+        }
+        UpdateNotice notice = UpdateNoticeService.currentNotice();
+        if (notice == null || !UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl()) || this.minecraft == null) {
+            return false;
+        }
+        playClick();
+        String url = notice.downloadUrl();
+        this.minecraft.setScreen(new ConfirmLinkScreen(confirmed -> {
+            if (confirmed) {
+                Util.getPlatform().openUri(url);
+            }
+            if (this.minecraft != null) {
+                this.minecraft.setScreen(this);
+            }
+        }, url, true));
+        return true;
+    }
+
+    private boolean handleFooterClick(double mouseX, double mouseY, int button) {
+        if (button != 0) {
+            return false;
+        }
+        if (btnDefaults != null && btnDefaults.contains(mouseX, mouseY)) {
+            playClick();
+            DynamicHammerClientConfig.resetUpdateDefaults();
+            return true;
+        }
+        if (btnDone != null && btnDone.contains(mouseX, mouseY)) {
+            playClick();
+            onClose();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean handleScrollbarClick(double mouseX, double mouseY, int button) {
+        if (button != 0 || maxScroll <= 0
+                || !hit(mouseX, mouseY, scrollbarX - 2, listY + 3, SCROLLBAR_WIDTH + 4, listH - 6)) {
+            return false;
+        }
+        draggingScrollbar = true;
+        scrollbarDragStartY = mouseY;
+        double trackH = Math.max(1, listH - 6);
+        double fraction = Mth.clamp((mouseY - (listY + 3)) / trackH, 0.0, 1.0);
+        scrollOffset = Mth.clamp(fraction * maxScroll, 0.0, maxScroll);
+        scrollbarDragStartOffset = scrollOffset;
+        return true;
+    }
+
+    private boolean handleRowClick(double mouseX, double mouseY, int button) {
+        if (!hit(mouseX, mouseY, listX + 1, listY + 1, listW - 2, listH - 2)) {
+            return false;
+        }
+        int scrollPx = (int) Math.round(scrollOffset);
+        for (RowItem row : rows) {
+            int ry = listY + row.y - scrollPx;
+            if (mouseY < ry || mouseY >= ry + row.height) {
+                continue;
+            }
+            return activateRowControl(row, controlRect(ry, row.height), mouseX, mouseY, button);
+        }
+        return false;
+    }
+
+    private boolean activateRowControl(RowItem row, Rect ctrl, double mouseX, double mouseY, int button) {
+        if (!ctrl.contains(mouseX, mouseY)) {
+            return false;
+        }
+        return switch (row.kind) {
+            case HELD_HAMMER -> button == 0 && openHeldHammerConfig();
+            case SAVED_PRESETS -> button == 0 && openPresetManager();
+            case UPDATE_CHECKS -> button == 0 && toggleUpdateChecks();
+            case UPDATE_FILTER -> (button == 0 || button == 1) && cycleUpdateFilter();
+            case SECTION_HEADER, CONTROLS_HINT -> false;
+        };
+    }
+
+    private boolean openHeldHammerConfig() {
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return false;
+        }
+        ItemStack stack = this.minecraft.player.getMainHandItem();
+        if (stack.isEmpty() || !HammerSettings.configuration(stack).hammer()) {
+            return false;
+        }
+        playClick();
+        this.minecraft.setScreen(new HammerConfigScreen(
+                stack, this.minecraft.player.getInventory().selected, this
+        ));
+        return true;
+    }
+
+    private boolean openPresetManager() {
+        if (this.minecraft == null) {
+            return false;
+        }
+        playClick();
+        this.minecraft.setScreen(new HammerPresetScreen(this));
+        return true;
+    }
+
+    private boolean toggleUpdateChecks() {
+        playClick();
+        DynamicHammerClientConfig.applyUpdateChecksEnabled(!DynamicHammerClientConfig.updateChecksEnabled());
+        return true;
+    }
+
+    private boolean cycleUpdateFilter() {
+        if (!DynamicHammerClientConfig.updateChecksEnabled()) {
+            return false;
+        }
+        playClick();
+        UpdateNoticeFilter next = DynamicHammerClientConfig.updateNoticeFilter() == UpdateNoticeFilter.CRITICAL
+                ? UpdateNoticeFilter.ALL
+                : UpdateNoticeFilter.CRITICAL;
+        DynamicHammerClientConfig.applyUpdateNoticeFilter(next);
+        return true;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (button == 0 && draggingScrollbar && maxScroll > 0) {
             int trackH = Math.max(1, listH - 6);
-            int thumbH = Math.max(20, (int) Math.round(trackH * (listH / (double) Math.max(1, totalContentHeight))));
+            int thumbH = VaultUiTheme.scrollbarThumbHeight(trackH, listH, totalContentHeight);
             int travel = Math.max(1, trackH - thumbH);
             double deltaRatio = (mouseY - scrollbarDragStartY) / (double) travel;
             scrollOffset = Mth.clamp(scrollbarDragStartOffset + deltaRatio * maxScroll, 0.0, maxScroll);
@@ -630,50 +591,10 @@ public final class DynamicHammerSettingsScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
-    @Override
-    public void onClose() {
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
-        }
-    }
-
-    private void resetToDefaults() {
-        DynamicHammerClientConfig.setUpdateNoticeFilter(UpdateNoticeFilter.CRITICAL);
-        UpdateNoticeService.setFilter(UpdateNoticeFilter.CRITICAL);
-        DynamicHammerClientConfig.setUpdateChecksEnabled(true);
-        UpdateNoticeService.setEnabled(true);
-    }
-
     private Rect controlRect(int ry, int rowHeight) {
         int ctrlX = contentX + contentW - controlW - 8;
         int ctrlY = ry + Math.max(6, (rowHeight - CONTROL_HEIGHT) / 2);
         return new Rect(ctrlX, ctrlY, controlW, CONTROL_HEIGHT);
-    }
-
-    private void drawCardFrame(PoseStack pose, int x, int y, int w, int h, boolean hovered, VaultUiTheme.Palette p) {
-        fill(pose, x, y, x + w, y + h, p.outlineArgb());
-        fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, p.panelArgb());
-        fill(pose, x + 1, y + 1, x + w - 2, y + 2, p.lightEdgeArgb());
-        fill(pose, x + 2, y + h - 2, x + w - 1, y + h - 1, p.shadowArgb());
-        if (hovered) {
-            fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, p.rowHoverArgb());
-        }
-    }
-
-    private void drawText(PoseStack pose, String text, int x, int y, int rgb, VaultUiTheme.Palette p) {
-        if (p.light()) {
-            this.font.draw(pose, text, x, y, rgb);
-        } else {
-            this.font.drawShadow(pose, text, x, y, rgb);
-        }
-    }
-
-    private void drawSeq(PoseStack pose, FormattedCharSequence seq, int x, int y, int rgb, VaultUiTheme.Palette p) {
-        if (p.light()) {
-            this.font.draw(pose, seq, x, y, rgb);
-        } else {
-            this.font.drawShadow(pose, seq, x, y, rgb);
-        }
     }
 
     private void enableListScissor() {
@@ -701,32 +622,50 @@ public final class DynamicHammerSettingsScreen extends Screen {
     }
 
     private static String currentHammerSummary(HammerSettings.Configuration config) {
+        return formatHammerSummary(config, I18n::get);
+    }
+
+    static String formatHammerSummary(
+            HammerSettings.Configuration config,
+            BiFunction<String, Object[], String> translator
+    ) {
         if (!config.hammer()) {
-            return I18n.get("screen.dynamichammer.settings.hammer.none");
+            return translator.apply("screen.dynamichammer.settings.hammer.none", new Object[0]);
         }
         int widthBlocks = HammerSettings.diameter(config.widthRadius());
         int heightBlocks = HammerSettings.diameter(config.heightRadius());
-        if (config.customShape()) {
-            return I18n.get("screen.dynamichammer.settings.hammer.custom_area", widthBlocks, heightBlocks);
-        }
-        return I18n.get("screen.dynamichammer.settings.hammer.area", widthBlocks, heightBlocks);
+        String key = config.customShape()
+                ? "screen.dynamichammer.settings.hammer.custom_area"
+                : "screen.dynamichammer.settings.hammer.area";
+        return translator.apply(key, new Object[] {widthBlocks, heightBlocks});
     }
 
     private static String formatPresetSummary(int count) {
+        return formatPresetSummary(count, I18n::get);
+    }
+
+    static String formatPresetSummary(int count, BiFunction<String, Object[], String> translator) {
         if (count <= 0) {
-            return I18n.get("screen.dynamichammer.settings.presets.none");
+            return translator.apply("screen.dynamichammer.settings.presets.none", new Object[0]);
         }
         if (count == 1) {
-            return I18n.get("screen.dynamichammer.settings.presets.one");
+            return translator.apply("screen.dynamichammer.settings.presets.one", new Object[0]);
         }
-        return I18n.get("screen.dynamichammer.settings.presets.many", count);
+        return translator.apply("screen.dynamichammer.settings.presets.many", new Object[] {count});
     }
 
     private static String filterLabel(UpdateNoticeFilter filter) {
-        if (filter == UpdateNoticeFilter.ALL) {
-            return I18n.get("screen.dynamichammer.settings.updates.filter.all");
-        }
-        return I18n.get("screen.dynamichammer.settings.updates.filter.critical");
+        return formatFilterLabel(filter, I18n::get);
+    }
+
+    static String formatFilterLabel(
+            UpdateNoticeFilter filter,
+            BiFunction<String, Object[], String> translator
+    ) {
+        String key = filter == UpdateNoticeFilter.ALL
+                ? "screen.dynamichammer.settings.updates.filter.all"
+                : "screen.dynamichammer.settings.updates.filter.critical";
+        return translator.apply(key, new Object[0]);
     }
 
     private String fitPillText(String text, int maxTextWidth) {
@@ -746,7 +685,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
 
     static String formatUpdateBadgeLabel(
             UpdateNotice notice,
-            java.util.function.BiFunction<String, Object[], String> translator
+            BiFunction<String, Object[], String> translator
     ) {
         String key = notice.severity() == UpdateNotice.Severity.CRITICAL
                 ? "screen.dynamichammer.settings.update.badge.critical"
@@ -774,7 +713,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
             return ModList.get().getModContainerById(DynamicHammer.MOD_ID)
                     .map(c -> c.getModInfo().getVersion().toString())
                     .orElse("");
-        } catch (Throwable ignored) {
+        } catch (RuntimeException ignored) {
             return "";
         }
     }

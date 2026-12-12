@@ -1,11 +1,6 @@
 package dev.hoyin1600p.dynamichammer.client.ui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
@@ -15,13 +10,15 @@ import net.minecraft.util.FormattedCharSequence;
 /**
  * Vault Hunters-aligned visual theme and drawing helpers with reflective Vault 3.22+ support.
  *
- * <p>When Vault Hunters 3.22+ is installed, reflectively reads the player's active
- * {@code ModOptions.GUI_STYLE} palette (Normal, Dark, Slate, Warm, Deep, Soft, Rose, Blossom) and
- * wraps screen rendering in {@code GuiStyleColours.drawWithOwnColours(Runnable)} so Vault's global
- * screen-recolouring hooks never tint our colours a second time. Falls back cleanly to Vault's
- * Dark/Slate palette when Vault is absent or older than 3.22.</p>
+ * <p>Live palette lookup and {@code GuiStyleColours.drawWithOwnColours(Runnable)} bridging are
+ * delegated to {@link VaultStyleBridge}.</p>
  */
 public final class VaultUiTheme {
+    private static final int TOOLTIP_PAD_X = 7;
+    private static final int TOOLTIP_PAD_Y = 6;
+    private static final int TOOLTIP_LINE_HEIGHT = 10;
+    private static final int MIN_SCROLLBAR_THUMB_HEIGHT = 20;
+
     /** Vanilla light palette used when Vault's {@code GuiStyle.NORMAL} is active ({@code palette == null}). */
     public static final Palette VANILLA_LIGHT = new Palette(
             0xC6C6C6, 0x8B8B8B, 0xFFFFFF, 0x555555, 0x373737, 0x000000,
@@ -34,73 +31,28 @@ public final class VaultUiTheme {
             0xE0E0E0, 0xA8A8A8, false
     );
 
-    private static final Hooks HOOKS = resolveHooks();
-
     private VaultUiTheme() {
     }
 
     public record Palette(
-            int panel,
-            int slot,
-            int lightEdge,
-            int shadow,
-            int slotShadow,
-            int outline,
-            int titleText,
-            int mutedText,
-            boolean light
+            int panel, int slot, int lightEdge, int shadow, int slotShadow,
+            int outline, int titleText, int mutedText, boolean light
     ) {
-        public int panelArgb() {
-            return opaque(panel);
-        }
-
-        public int slotArgb() {
-            return opaque(slot);
-        }
-
-        public int lightEdgeArgb() {
-            return opaque(lightEdge);
-        }
-
-        public int shadowArgb() {
-            return opaque(shadow);
-        }
-
-        public int slotShadowArgb() {
-            return opaque(slotShadow);
-        }
-
-        public int outlineArgb() {
-            return opaque(outline);
-        }
-
-        public int titleTextRgb() {
-            return titleText & 0xFFFFFF;
-        }
-
-        public int labelRgb() {
-            return light ? 0x1F1F1F : 0xFFFFFF;
-        }
-
-        public int summaryRgb() {
-            return light ? 0x4A4A4A : (mutedText & 0xFFFFFF);
-        }
-
-        public int tooltipTextRgb() {
-            return light ? 0x2B2B2B : 0xD8D8D8;
-        }
-
-        public int sectionAccentRgb() {
-            return light ? 0x8C5300 : 0xFFAA00;
-        }
-
-        public int invalidRgb() {
-            return light ? 0xB82020 : 0xFF5555;
-        }
-
-        public int rowHoverArgb() {
-            return light ? 0x1F000000 : 0x22FFFFFF;
-        }
+        public int backdropArgb() { return light ? 0xFF28282C : 0xFF101014; }
+        public int panelArgb() { return opaque(panel); }
+        public int slotArgb() { return opaque(slot); }
+        public int lightEdgeArgb() { return opaque(lightEdge); }
+        public int shadowArgb() { return opaque(shadow); }
+        public int slotShadowArgb() { return opaque(slotShadow); }
+        public int outlineArgb() { return opaque(outline); }
+        public int titleTextRgb() { return titleText & 0xFFFFFF; }
+        public int labelRgb() { return light ? 0x1F1F1F : 0xFFFFFF; }
+        public int summaryRgb() { return light ? 0x4A4A4A : (mutedText & 0xFFFFFF); }
+        public int sectionAccentRgb() { return light ? 0x8C5300 : 0xFFAA00; }
+        public int versionAccentRgb() { return light ? 0x3A5A8C : 0x7FB3FF; }
+        public int linkHintRgb() { return light ? 0x1A6B8A : 0x55FFFF; }
+        public int rowHoverArgb() { return light ? 0x1F000000 : 0x22FFFFFF; }
+        public int ruleArgb() { return light ? 0x55555555 : 0x55AAAAAA; }
 
         public int buttonFillArgb(boolean hovered, boolean disabled) {
             if (disabled) {
@@ -115,57 +67,38 @@ public final class VaultUiTheme {
             }
             return hovered ? blend(slot, lightEdge, 0.25f) : opaque(slotShadow);
         }
+    }
 
-        public int ruleArgb() {
-            return light ? 0x55555555 : 0x55AAAAAA;
-        }
+    private record TooltipBounds(int x, int y, int width, int height) {
     }
 
     /** Resolves the live Vault Hunters palette if available, otherwise falls back cleanly. */
     public static Palette currentPalette() {
-        return HOOKS.readCurrentPalette();
+        return VaultStyleBridge.currentPalette();
     }
 
     /**
      * Runs {@code drawAction} inside Vault's {@code GuiStyleColours.drawWithOwnColours(Runnable)}
      * when present so Vault's global screen hooks never double-recolour text or fills.
-     *
-     * <p>Exceptions thrown by {@code drawAction} itself always propagate without re-running
-     * {@code drawAction}. Only failures in the reflective hook invocation before {@code drawAction}
-     * starts fall back to direct execution (and disable the broken hook for future frames).</p>
      */
     public static void drawWithOwnColours(Runnable drawAction) {
-        invokeDrawWithOwnColours(HOOKS, drawAction);
+        VaultStyleBridge.drawWithOwnColours(drawAction);
     }
 
-    static void invokeDrawWithOwnColours(Hooks hooks, Runnable drawAction) {
-        if (hooks != null && hooks.drawWithOwnColours() != null && !hooks.isDrawHookFailed()) {
-            boolean[] ran = new boolean[1];
-            Runnable guarded = () -> {
-                ran[0] = true;
-                drawAction.run();
-            };
-            try {
-                hooks.drawWithOwnColours().invokeExact(guarded);
-                return;
-            } catch (Throwable failure) {
-                if (ran[0]) {
-                    if (failure instanceof RuntimeException re) {
-                        throw re;
-                    }
-                    if (failure instanceof Error err) {
-                        throw err;
-                    }
-                    throw new RuntimeException(failure);
-                }
-                hooks.markDrawHookFailed();
-            }
+    public static void drawText(PoseStack pose, Font font, String text, int x, int y, int rgb, Palette p) {
+        if (p.light()) {
+            font.draw(pose, text, x, y, rgb);
+        } else {
+            font.drawShadow(pose, text, x, y, rgb);
         }
-        drawAction.run();
     }
 
-    static boolean hasDrawWithOwnColoursHook() {
-        return HOOKS.drawWithOwnColours() != null;
+    public static void drawSeq(PoseStack pose, Font font, FormattedCharSequence seq, int x, int y, int rgb, Palette p) {
+        if (p.light()) {
+            font.draw(pose, seq, x, y, rgb);
+        } else {
+            font.drawShadow(pose, seq, x, y, rgb);
+        }
     }
 
     public static void drawBeveledPanel(PoseStack pose, int x, int y, int w, int h, Palette p) {
@@ -184,17 +117,19 @@ public final class VaultUiTheme {
         GuiComponent.fill(pose, x + w - 1, y + 1, x + w, y + h, p.lightEdgeArgb());
     }
 
+    public static void drawCardFrame(PoseStack pose, int x, int y, int w, int h, boolean hovered, Palette p) {
+        GuiComponent.fill(pose, x, y, x + w, y + h, p.outlineArgb());
+        GuiComponent.fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, p.panelArgb());
+        GuiComponent.fill(pose, x + 1, y + 1, x + w - 2, y + 2, p.lightEdgeArgb());
+        GuiComponent.fill(pose, x + 2, y + h - 2, x + w - 1, y + h - 1, p.shadowArgb());
+        if (hovered) {
+            GuiComponent.fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, p.rowHoverArgb());
+        }
+    }
+
     public static void drawVaultButton(
-            PoseStack pose,
-            Font font,
-            int x,
-            int y,
-            int w,
-            int h,
-            String text,
-            boolean hovered,
-            boolean disabled,
-            Palette p
+            PoseStack pose, Font font, int x, int y, int w, int h,
+            String text, boolean hovered, boolean disabled, Palette p
     ) {
         GuiComponent.fill(pose, x, y, x + w, y + h, p.outlineArgb());
         GuiComponent.fill(pose, x + 1, y + 1, x + w - 1, y + h - 1, p.buttonFillArgb(hovered, disabled));
@@ -205,27 +140,15 @@ public final class VaultUiTheme {
             GuiComponent.fill(pose, x + w - 2, y + 2, x + w - 1, y + h - 1, p.shadowArgb());
         }
         String trimmed = font.plainSubstrByWidth(text, Math.max(8, w - 8));
-        int textWidth = font.width(trimmed);
-        int tx = x + (w - textWidth) / 2;
+        int tx = x + (w - font.width(trimmed)) / 2;
         int ty = y + (h - 8) / 2;
         int color = disabled ? p.summaryRgb() : (hovered && !p.light() ? 0xFFFFA0 : p.labelRgb());
-        if (p.light()) {
-            font.draw(pose, trimmed, tx, ty, color);
-        } else {
-            font.drawShadow(pose, trimmed, tx, ty, color);
-        }
+        drawText(pose, font, trimmed, tx, ty, color, p);
     }
 
     public static void drawPillToggle(
-            PoseStack pose,
-            Font font,
-            int x,
-            int y,
-            int w,
-            int h,
-            boolean value,
-            boolean hovered,
-            Palette p
+            PoseStack pose, Font font, int x, int y, int w, int h,
+            boolean value, boolean hovered, Palette p
     ) {
         int trackW = 24;
         int trackH = 11;
@@ -240,34 +163,28 @@ public final class VaultUiTheme {
 
         String stateText = I18n.get(value ? "options.on" : "options.off");
         int stateColor = value ? (p.light() ? 0x1E7826 : 0x55FF55) : p.summaryRgb();
-        int lx = tx + trackW + 6;
-        int ly = y + (h - 8) / 2;
-        if (p.light()) {
-            font.draw(pose, stateText, lx, ly, stateColor);
-        } else {
-            font.drawShadow(pose, stateText, lx, ly, stateColor);
+        drawText(pose, font, stateText, tx + trackW + 6, y + (h - 8) / 2, stateColor, p);
+    }
+
+    public static int scrollbarThumbHeight(int trackH, int viewportH, int contentH) {
+        if (trackH <= 0) {
+            return 0;
         }
+        int safeContent = Math.max(1, contentH);
+        int scaled = (int) Math.round(trackH * (Math.max(0, viewportH) / (double) safeContent));
+        return Math.min(trackH, Math.max(MIN_SCROLLBAR_THUMB_HEIGHT, scaled));
     }
 
     public static void drawSlimScrollbar(
-            PoseStack pose,
-            int x,
-            int y,
-            int h,
-            double scrollOffset,
-            double maxScroll,
-            int viewportHeight,
-            int contentHeight,
-            boolean hovered,
-            Palette p
+            PoseStack pose, int x, int y, int h, double scrollOffset, double maxScroll,
+            int viewportHeight, int contentHeight, boolean hovered, Palette p
     ) {
         int barW = 7;
         GuiComponent.fill(pose, x, y, x + barW, y + h, p.slotShadowArgb());
         if (maxScroll <= 0 || contentHeight <= viewportHeight) {
             return;
         }
-        int thumbH = Math.max(20, (int) Math.round(h * (viewportHeight / (double) contentHeight)));
-        thumbH = Math.min(h, thumbH);
+        int thumbH = scrollbarThumbHeight(h, viewportHeight, contentHeight);
         int travel = Math.max(1, h - thumbH);
         int thumbY = y + (int) Math.round(travel * (scrollOffset / maxScroll));
         int thumbColor = hovered ? p.lightEdgeArgb() : blend(p.panel(), p.lightEdge(), 0.45f);
@@ -275,42 +192,21 @@ public final class VaultUiTheme {
     }
 
     public static void drawSectionHeader(PoseStack pose, Font font, int x, int y, int w, String title, Palette p) {
-        int color = p.sectionAccentRgb();
-        if (p.light()) {
-            font.draw(pose, title, x, y, color);
-        } else {
-            font.drawShadow(pose, title, x, y, color);
-        }
+        drawText(pose, font, title, x, y, p.sectionAccentRgb(), p);
         int lineX = x + font.width(title) + 6;
         if (lineX < x + w) {
             GuiComponent.fill(pose, lineX, y + 4, x + w, y + 5, p.ruleArgb());
         }
     }
 
-    public static int drawPillBadge(
-            PoseStack pose,
-            Font font,
-            int x,
-            int y,
-            String text,
-            int accentRgb,
-            Palette p
-    ) {
+    public static int drawPillBadge(PoseStack pose, Font font, int x, int y, String text, int accentRgb, Palette p) {
         return drawInteractivePillBadge(pose, font, x, y, text, accentRgb, false, p);
     }
 
     public static int drawInteractivePillBadge(
-            PoseStack pose,
-            Font font,
-            int x,
-            int y,
-            String text,
-            int accentRgb,
-            boolean hovered,
-            Palette p
+            PoseStack pose, Font font, int x, int y, String text, int accentRgb, boolean hovered, Palette p
     ) {
-        int tw = font.width(text);
-        int w = tw + 8;
+        int w = font.width(text) + 8;
         int h = 11;
         int border = hovered
                 ? (p.light() ? opaque(accentRgb) : blend(accentRgb, 0xFFFFFF, 0.35f))
@@ -323,11 +219,7 @@ public final class VaultUiTheme {
         int textRgb = hovered && !p.light()
                 ? (blend(accentRgb, 0xFFFFFF, 0.20f) & 0xFFFFFF)
                 : (accentRgb & 0xFFFFFF);
-        if (p.light()) {
-            font.draw(pose, text, x + 4, y + 2, textRgb);
-        } else {
-            font.drawShadow(pose, text, x + 4, y + 2, textRgb);
-        }
+        drawText(pose, font, text, x + 4, y + 2, textRgb, p);
         return w;
     }
 
@@ -339,82 +231,65 @@ public final class VaultUiTheme {
     }
 
     public static void drawTooltipBox(
-            PoseStack pose,
-            Font font,
-            int mouseX,
-            int mouseY,
-            int boundsX,
-            int boundsY,
-            int boundsW,
-            int boundsH,
-            String header,
-            int headerRgb,
-            List<FormattedCharSequence> bodyLines,
-            String hint,
-            int hintRgb,
-            Palette p
+            PoseStack pose, Font font, int mouseX, int mouseY,
+            int boundsX, int boundsY, int boundsW, int boundsH,
+            String header, int headerRgb, List<FormattedCharSequence> bodyLines,
+            String hint, int hintRgb, Palette p
     ) {
-        int padX = 7;
-        int padY = 6;
-        int lineH = 10;
+        TooltipBounds box = computeTooltipBounds(
+                font, mouseX, mouseY, boundsX, boundsY, boundsW, boundsH, header, bodyLines, hint
+        );
+        int bg = p.light() ? 0xF5EFECE4 : 0xF514141A;
+        GuiComponent.fill(pose, box.x - 1, box.y - 1, box.x + box.width + 1, box.y + box.height + 1, p.outlineArgb());
+        GuiComponent.fill(pose, box.x, box.y, box.x + box.width, box.y + box.height, opaque(headerRgb));
+        GuiComponent.fill(pose, box.x + 1, box.y + 1, box.x + box.width - 1, box.y + box.height - 1, bg);
+        drawTooltipContent(pose, font, box, header, headerRgb, bodyLines, hint, hintRgb, p);
+    }
+
+    private static TooltipBounds computeTooltipBounds(
+            Font font, int mouseX, int mouseY, int boundsX, int boundsY, int boundsW, int boundsH,
+            String header, List<FormattedCharSequence> bodyLines, String hint
+    ) {
+        boolean hasHint = hint != null && !hint.isEmpty();
         int maxW = font.width(header);
         for (FormattedCharSequence line : bodyLines) {
             maxW = Math.max(maxW, font.width(line));
         }
-        if (hint != null && !hint.isEmpty()) {
+        if (hasHint) {
             maxW = Math.max(maxW, font.width(hint));
         }
-        int boxW = maxW + padX * 2;
-        int lineCount = 1 + bodyLines.size() + (hint != null && !hint.isEmpty() ? 1 : 0);
-        int gapExtras = (!bodyLines.isEmpty() ? 3 : 0) + (hint != null && !hint.isEmpty() ? 3 : 0);
-        int boxH = padY * 2 + lineCount * lineH + gapExtras - 2;
+        int boxW = maxW + TOOLTIP_PAD_X * 2;
+        int lineCount = 1 + bodyLines.size() + (hasHint ? 1 : 0);
+        int gapExtras = (!bodyLines.isEmpty() ? 3 : 0) + (hasHint ? 3 : 0);
+        int boxH = TOOLTIP_PAD_Y * 2 + lineCount * TOOLTIP_LINE_HEIGHT + gapExtras - 2;
 
-        int bx = mouseX + 8;
+        int bx = Math.max(boundsX + 4, Math.min(mouseX + 8, boundsX + boundsW - 4 - boxW));
         int by = mouseY + 12;
-        if (bx + boxW > boundsX + boundsW - 4) {
-            bx = boundsX + boundsW - 4 - boxW;
-        }
-        if (bx < boundsX + 4) {
-            bx = boundsX + 4;
-        }
         if (by + boxH > boundsY + boundsH - 4) {
             by = mouseY - boxH - 8;
         }
-        if (by < boundsY + 4) {
-            by = boundsY + 4;
-        }
+        by = Math.max(boundsY + 4, by);
+        return new TooltipBounds(bx, by, boxW, boxH);
+    }
 
-        int bg = p.light() ? 0xF5EFECE4 : 0xF514141A;
-        int border = opaque(headerRgb);
-        GuiComponent.fill(pose, bx - 1, by - 1, bx + boxW + 1, by + boxH + 1, p.outlineArgb());
-        GuiComponent.fill(pose, bx, by, bx + boxW, by + boxH, border);
-        GuiComponent.fill(pose, bx + 1, by + 1, bx + boxW - 1, by + boxH - 1, bg);
-
-        int y = by + padY;
-        if (p.light()) {
-            font.draw(pose, header, bx + padX, y, headerRgb & 0xFFFFFF);
-        } else {
-            font.drawShadow(pose, header, bx + padX, y, headerRgb & 0xFFFFFF);
-        }
-        y += lineH;
+    private static void drawTooltipContent(
+            PoseStack pose, Font font, TooltipBounds box, String header, int headerRgb,
+            List<FormattedCharSequence> bodyLines, String hint, int hintRgb, Palette p
+    ) {
+        int textX = box.x + TOOLTIP_PAD_X;
+        int y = box.y + TOOLTIP_PAD_Y;
+        drawText(pose, font, header, textX, y, headerRgb & 0xFFFFFF, p);
+        y += TOOLTIP_LINE_HEIGHT;
         if (!bodyLines.isEmpty()) {
             y += 3;
             for (FormattedCharSequence line : bodyLines) {
-                if (p.light()) {
-                    font.draw(pose, line, bx + padX, y, p.labelRgb());
-                } else {
-                    font.drawShadow(pose, line, bx + padX, y, p.labelRgb());
-                }
-                y += lineH;
+                drawSeq(pose, font, line, textX, y, p.labelRgb(), p);
+                y += TOOLTIP_LINE_HEIGHT;
             }
         }
         if (hint != null && !hint.isEmpty()) {
             y += 3;
-            if (p.light()) {
-                font.draw(pose, hint, bx + padX, y, hintRgb & 0xFFFFFF);
-            } else {
-                font.drawShadow(pose, hint, bx + padX, y, hintRgb & 0xFFFFFF);
-            }
+            drawText(pose, font, hint, textX, y, hintRgb & 0xFFFFFF, p);
         }
     }
 
@@ -433,175 +308,5 @@ public final class VaultUiTheme {
         int g = Math.round(ga + (gb - ga) * t);
         int b = Math.round(ba + (bb - ba) * t);
         return 0xFF000000 | (r << 16) | (g << 8) | b;
-    }
-
-    private static Hooks resolveHooks() {
-        return resolveHooks(VaultUiTheme.class.getClassLoader());
-    }
-
-    static Hooks resolveHooks(ClassLoader loader) {
-        MethodHandle drawOwn = null;
-        try {
-            Class<?> colours = Class.forName("iskallia.vault.client.gui.style.GuiStyleColours", false, loader);
-            drawOwn = MethodHandles.publicLookup().findStatic(
-                    colours,
-                    "drawWithOwnColours",
-                    MethodType.methodType(void.class, Runnable.class)
-            );
-        } catch (Throwable ignored) {
-            // Vault < 3.22 or not installed.
-        }
-
-        Object guiStyleOption = null;
-        Method vaultOptionGetValue = null;
-        Method guiStyleGetPalette = null;
-        Object darkStyleConstant = null;
-        Method pPanel = null;
-        Method pSlot = null;
-        Method pLightEdge = null;
-        Method pShadow = null;
-        Method pSlotShadow = null;
-        Method pOutline = null;
-        Method pTitleText = null;
-        Method pDarkGreyText = null;
-        Method pIsLight = null;
-        try {
-            Class<?> modOptions = Class.forName("iskallia.vault.init.ModOptions", true, loader);
-            Field guiStyleField = modOptions.getField("GUI_STYLE");
-            guiStyleOption = guiStyleField.get(null);
-            Class<?> vaultOption = Class.forName("iskallia.vault.options.VaultOption", true, loader);
-            vaultOptionGetValue = vaultOption.getMethod("getValue");
-            Class<?> guiStyle = Class.forName("iskallia.vault.client.gui.style.GuiStyle", true, loader);
-            guiStyleGetPalette = guiStyle.getMethod("getPalette");
-            try {
-                darkStyleConstant = guiStyle.getField("DARK").get(null);
-            } catch (Throwable ignored) {
-            }
-            Class<?> paletteCls = Class.forName("iskallia.vault.client.gui.style.GuiStylePalette", true, loader);
-            pPanel = paletteCls.getMethod("panel");
-            pSlot = paletteCls.getMethod("slot");
-            pLightEdge = paletteCls.getMethod("lightEdge");
-            pShadow = paletteCls.getMethod("shadow");
-            pSlotShadow = paletteCls.getMethod("slotShadow");
-            pOutline = paletteCls.getMethod("outline");
-            pTitleText = paletteCls.getMethod("titleText");
-            pDarkGreyText = paletteCls.getMethod("darkGreyText");
-            pIsLight = paletteCls.getMethod("isLight");
-        } catch (Throwable ignored) {
-            guiStyleOption = null;
-        }
-        return new Hooks(
-                drawOwn, guiStyleOption, vaultOptionGetValue, guiStyleGetPalette, darkStyleConstant,
-                pPanel, pSlot, pLightEdge, pShadow, pSlotShadow, pOutline, pTitleText, pDarkGreyText, pIsLight
-        );
-    }
-
-    static final class Hooks {
-        private final MethodHandle drawWithOwnColours;
-        private final Object guiStyleOption;
-        private final Method vaultOptionGetValue;
-        private final Method guiStyleGetPalette;
-        private final Object darkStyleConstant;
-        private final Method pPanel;
-        private final Method pSlot;
-        private final Method pLightEdge;
-        private final Method pShadow;
-        private final Method pSlotShadow;
-        private final Method pOutline;
-        private final Method pTitleText;
-        private final Method pDarkGreyText;
-        private final Method pIsLight;
-        private volatile boolean drawHookFailed;
-
-        Hooks(
-                MethodHandle drawWithOwnColours,
-                Object guiStyleOption,
-                Method vaultOptionGetValue,
-                Method guiStyleGetPalette,
-                Object darkStyleConstant,
-                Method pPanel,
-                Method pSlot,
-                Method pLightEdge,
-                Method pShadow,
-                Method pSlotShadow,
-                Method pOutline,
-                Method pTitleText,
-                Method pDarkGreyText,
-                Method pIsLight
-        ) {
-            this.drawWithOwnColours = drawWithOwnColours;
-            this.guiStyleOption = guiStyleOption;
-            this.vaultOptionGetValue = vaultOptionGetValue;
-            this.guiStyleGetPalette = guiStyleGetPalette;
-            this.darkStyleConstant = darkStyleConstant;
-            this.pPanel = pPanel;
-            this.pSlot = pSlot;
-            this.pLightEdge = pLightEdge;
-            this.pShadow = pShadow;
-            this.pSlotShadow = pSlotShadow;
-            this.pOutline = pOutline;
-            this.pTitleText = pTitleText;
-            this.pDarkGreyText = pDarkGreyText;
-            this.pIsLight = pIsLight;
-        }
-
-        MethodHandle drawWithOwnColours() {
-            return drawWithOwnColours;
-        }
-
-        boolean isDrawHookFailed() {
-            return drawHookFailed;
-        }
-
-        void markDrawHookFailed() {
-            drawHookFailed = true;
-        }
-
-        Palette readCurrentPalette() {
-            if (guiStyleOption == null || vaultOptionGetValue == null || guiStyleGetPalette == null) {
-                return FALLBACK_DARK;
-            }
-            try {
-                Object style = vaultOptionGetValue.invoke(guiStyleOption);
-                if (style == null) {
-                    return darkFallback();
-                }
-                Object palette = guiStyleGetPalette.invoke(style);
-                if (palette == null) {
-                    // GuiStyle.NORMAL has a null GuiStylePalette in the_vault -> vanilla light look.
-                    return VANILLA_LIGHT;
-                }
-                return extractPalette(palette);
-            } catch (Throwable ignored) {
-                return darkFallback();
-            }
-        }
-
-        private Palette darkFallback() {
-            if (darkStyleConstant != null && guiStyleGetPalette != null) {
-                try {
-                    Object palette = guiStyleGetPalette.invoke(darkStyleConstant);
-                    if (palette != null) {
-                        return extractPalette(palette);
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-            return FALLBACK_DARK;
-        }
-
-        private Palette extractPalette(Object palette) throws Exception {
-            return new Palette(
-                    (Integer) pPanel.invoke(palette),
-                    (Integer) pSlot.invoke(palette),
-                    (Integer) pLightEdge.invoke(palette),
-                    (Integer) pShadow.invoke(palette),
-                    (Integer) pSlotShadow.invoke(palette),
-                    (Integer) pOutline.invoke(palette),
-                    (Integer) pTitleText.invoke(palette),
-                    (Integer) pDarkGreyText.invoke(palette),
-                    (Boolean) pIsLight.invoke(palette)
-            );
-        }
     }
 }

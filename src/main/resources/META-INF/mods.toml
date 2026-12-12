@@ -1,15 +1,17 @@
 modLoader="javafml"
 loaderVersion="[40,)"
 license="GPLv3"
+issueTrackerURL="https://github.com/HoYin1600p/Dynamic-Hammer/issues"
 
 [[mods]]
 modId="dynamichammer"
 version="${version}"
 displayName="Dynamic Hammer"
+displayURL="https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers"
 authors="HoYin1600p"
 updateJSONURL="https://raw.githubusercontent.com/HoYin1600p/Dynamic-Hammer/main/update.json"
 description='''
-Configure the width, height, and center of Vault Hunters hammer mining areas.
+Configure the width, height, center offset, and custom mining shapes of Vault Hunters hammers, with client-side presets and an integrated Vault Hunters Options (QOL) settings screen.
 '''
 
 [[dependencies.dynamichammer]]

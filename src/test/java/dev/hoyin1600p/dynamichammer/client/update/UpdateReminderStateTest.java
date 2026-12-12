@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class UpdateReminderStateTest {
     private static final String DOWNLOAD_URL =
-            "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator";
+            "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers";
 
     @Test
     void normalNoticeAppearsOnEveryTenthEligibleLaunch() {
@@ -70,8 +70,8 @@ class UpdateReminderStateTest {
             String message
     ) {
         return new UpdateNotice(
-                "vhaccelerator",
-                "VH Accelerator",
+                "dynamichammer",
+                "Dynamic Hammer",
                 version,
                 severity,
                 message,

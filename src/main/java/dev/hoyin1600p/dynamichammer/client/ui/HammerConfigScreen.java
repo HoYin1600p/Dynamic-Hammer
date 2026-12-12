@@ -1,7 +1,8 @@
-package dev.hoyin1600p.dynamichammer.client;
+package dev.hoyin1600p.dynamichammer.client.ui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.hoyin1600p.dynamichammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.client.config.HammerPresets;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
 import dev.hoyin1600p.dynamichammer.network.ConfigureHammerPacket;
 import dev.hoyin1600p.dynamichammer.network.ModNetwork;
 import net.minecraft.client.gui.components.Button;
@@ -11,7 +12,7 @@ import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
-public final class HammerConfigScreen extends Screen {
+public final class HammerConfigScreen extends HammerChildScreen {
     private static final int CANVAS_RADIUS = HammerSettings.ABSOLUTE_MAX_RADIUS;
     private static final int CANVAS_SIZE = CANVAS_RADIUS * 2 + 1;
     private static final int GRID_TOP = 62;
@@ -24,9 +25,7 @@ public final class HammerConfigScreen extends Screen {
     private static final int CUSTOM_EXCLUDED_COLOR = 0xFF343A42;
     private static final int AVAILABLE_COLOR = 0xFF505863;
     private static final int UNAVAILABLE_COLOR = 0xFF272B31;
-    private final ItemStack stack;
     private final int selectedSlot;
-    private final Screen parent;
     private final int maximumRadius;
     private int widthRadius;
     private int heightRadius;
@@ -46,10 +45,8 @@ public final class HammerConfigScreen extends Screen {
     }
 
     public HammerConfigScreen(ItemStack stack, int selectedSlot, Screen parent) {
-        super(new TranslatableComponent("screen.dynamichammer.title"));
-        this.stack = stack;
+        super(new TranslatableComponent("screen.dynamichammer.title"), parent);
         this.selectedSlot = selectedSlot;
-        this.parent = parent;
         HammerSettings.Configuration configuration = HammerSettings.configuration(stack);
         this.maximumRadius = configuration.maximumRadius();
         this.widthRadius = configuration.widthRadius();
@@ -104,7 +101,7 @@ public final class HammerConfigScreen extends Screen {
     }
 
     private void applyAndClose() {
-        ModNetwork.CHANNEL.sendToServer(new ConfigureHammerPacket(
+        ModNetwork.sendToServer(new ConfigureHammerPacket(
                 widthRadius, heightRadius, offsetRight, offsetUp, selectedSlot,
                 customShape ? customMask : null));
         onClose();
@@ -293,17 +290,5 @@ public final class HammerConfigScreen extends Screen {
                 : customShape
                 ? "screen.dynamichammer.custom_shape_saved"
                 : "screen.dynamichammer.custom_shape_off");
-    }
-
-    @Override
-    public void onClose() {
-        if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return this.parent != null && this.parent.isPauseScreen();
     }
 }

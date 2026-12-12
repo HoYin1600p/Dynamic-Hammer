@@ -1,20 +1,17 @@
-package dev.hoyin1600p.dynamichammer.client;
+package dev.hoyin1600p.dynamichammer.client.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.mojang.logging.LogUtils;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeFilter;
-import org.slf4j.Logger;
-
+import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Objects;
+import org.slf4j.Logger;
 
 /**
  * Client-only preferences for Dynamic Hammer's optional update notices, stored in
@@ -26,7 +23,6 @@ public final class DynamicHammerClientConfig {
     static final String LEGACY_FILE_NAME = "dynamichammer-client.toml";
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static Values values = new Values();
     private static Path file;
@@ -59,13 +55,36 @@ public final class DynamicHammerClientConfig {
     }
 
     public static synchronized void setUpdateNoticeFilter(UpdateNoticeFilter filter) {
-        values.updateTypes = filter;
+        values.updateTypes = Objects.requireNonNull(filter, "filter");
         save();
+    }
+
+    /** Persists the update-check preference and updates the live {@link UpdateNoticeService}. */
+    public static synchronized void applyUpdateChecksEnabled(boolean enabled) {
+        setUpdateChecksEnabled(enabled);
+        UpdateNoticeService.setEnabled(enabled);
+    }
+
+    /** Persists the update-notice filter and updates the live {@link UpdateNoticeService}. */
+    public static synchronized void applyUpdateNoticeFilter(UpdateNoticeFilter filter) {
+        setUpdateNoticeFilter(filter);
+        UpdateNoticeService.setFilter(filter);
+    }
+
+    /** Restores default update preferences and applies them to {@link UpdateNoticeService}. */
+    public static synchronized void resetUpdateDefaults() {
+        applyUpdateNoticeFilter(UpdateNoticeFilter.CRITICAL);
+        applyUpdateChecksEnabled(true);
+    }
+
+    static synchronized void resetForTesting() {
+        values = new Values();
+        file = null;
     }
 
     private static Values read(Path path) {
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            Values loaded = GSON.fromJson(reader, Values.class);
+            Values loaded = ClientJsonFiles.GSON.fromJson(reader, Values.class);
             return loaded == null ? new Values() : loaded.normalized();
         } catch (IOException | JsonParseException exception) {
             // Keep the file untouched so a hand edit can be fixed; run on defaults until then.
@@ -104,18 +123,7 @@ public final class DynamicHammerClientConfig {
         if (file == null) {
             return;
         }
-        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(temporary, GSON.toJson(values), StandardCharsets.UTF_8);
-            try {
-                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException exception) {
-            LOGGER.warn("Could not save {}: {}", file.getFileName(), exception.getMessage());
-        }
+        ClientJsonFiles.writeAtomically(file, ClientJsonFiles.GSON.toJson(values), LOGGER);
     }
 
     /** The JSON file's shape. Field names are the JSON keys. */

@@ -1,4 +1,4 @@
-package dev.hoyin1600p.dynamichammer.client;
+package dev.hoyin1600p.dynamichammer.client.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,12 +9,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class DynamicHammerClientConfigTest {
     @TempDir
     Path configDir;
+
+    @AfterEach
+    void tearDown() {
+        DynamicHammerClientConfig.resetForTesting();
+    }
 
     @Test
     void createsDefaultsWhenNoConfigExists() {
@@ -76,5 +82,21 @@ class DynamicHammerClientConfigTest {
 
         assertFalse(DynamicHammerClientConfig.updateChecksEnabled());
         assertEquals(UpdateNoticeFilter.ALL, DynamicHammerClientConfig.updateNoticeFilter());
+    }
+
+    @Test
+    void applyHelpersAndResetPersistDefaultsCleanly() {
+        DynamicHammerClientConfig.load(configDir);
+        DynamicHammerClientConfig.applyUpdateChecksEnabled(false);
+        DynamicHammerClientConfig.applyUpdateNoticeFilter(UpdateNoticeFilter.ALL);
+
+        assertFalse(DynamicHammerClientConfig.updateChecksEnabled());
+        assertEquals(UpdateNoticeFilter.ALL, DynamicHammerClientConfig.updateNoticeFilter());
+
+        DynamicHammerClientConfig.resetUpdateDefaults();
+        DynamicHammerClientConfig.load(configDir);
+
+        assertTrue(DynamicHammerClientConfig.updateChecksEnabled());
+        assertEquals(UpdateNoticeFilter.CRITICAL, DynamicHammerClientConfig.updateNoticeFilter());
     }
 }

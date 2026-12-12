@@ -1,15 +1,15 @@
 package dev.hoyin1600p.dynamichammer.client;
 
+import static net.minecraft.commands.Commands.literal;
+
 import com.mojang.brigadier.CommandDispatcher;
 import dev.hoyin1600p.dynamichammer.DynamicHammer;
+import dev.hoyin1600p.dynamichammer.client.config.DynamicHammerClientConfig;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeFilter;
-import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
-
-import static net.minecraft.commands.Commands.literal;
 
 /** Client-only commands for the update notifier. */
 public final class DynamicHammerClientCommands {
@@ -49,8 +49,7 @@ public final class DynamicHammerClientCommands {
     }
 
     private static int setEnabled(CommandSourceStack source, boolean enabled) {
-        DynamicHammerClientConfig.setUpdateChecksEnabled(enabled);
-        UpdateNoticeService.setEnabled(enabled);
+        DynamicHammerClientConfig.applyUpdateChecksEnabled(enabled);
         source.sendSuccess(new TranslatableComponent(
                 "dynamichammer.command.updates.toggled",
                 state(enabled)
@@ -62,8 +61,7 @@ public final class DynamicHammerClientCommands {
             CommandSourceStack source,
             UpdateNoticeFilter filter
     ) {
-        DynamicHammerClientConfig.setUpdateNoticeFilter(filter);
-        UpdateNoticeService.setFilter(filter);
+        DynamicHammerClientConfig.applyUpdateNoticeFilter(filter);
         source.sendSuccess(new TranslatableComponent(
                 "dynamichammer.command.updates.filter",
                 filter.name()

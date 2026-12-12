@@ -39,12 +39,11 @@ final class ServerIsolationTest {
 
     private static final List<String> REQUIRED_NON_CLIENT_CLASSES = List.of(
             "dev/hoyin1600p/dynamichammer/DynamicHammer",
-            "dev/hoyin1600p/dynamichammer/HammerSettings",
-            "dev/hoyin1600p/dynamichammer/logic/HammerPositionLogic",
+            "dev/hoyin1600p/dynamichammer/hammer/HammerSettings",
+            "dev/hoyin1600p/dynamichammer/hammer/HammerPositionLogic",
             "dev/hoyin1600p/dynamichammer/network/ModNetwork",
             "dev/hoyin1600p/dynamichammer/network/ConfigureHammerPacket",
             "dev/hoyin1600p/dynamichammer/network/ResizeHammerPacket",
-            "dev/hoyin1600p/dynamichammer/network/NetworkCompletion",
             "dev/hoyin1600p/dynamichammer/mixin/ToolItemMixin",
             "dev/hoyin1600p/dynamichammer/mixin/AsgardToolItemMixin",
             "dev/hoyin1600p/dynamichammer/mixin/DynamicHammerMixinPlugin"

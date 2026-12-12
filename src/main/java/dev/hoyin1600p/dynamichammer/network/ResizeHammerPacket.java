@@ -1,6 +1,6 @@
 package dev.hoyin1600p.dynamichammer.network;
 
-import dev.hoyin1600p.dynamichammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,7 +24,7 @@ public record ResizeHammerPacket(int direction, int selectedSlot) {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player == null || Math.abs(packet.direction) != 1
-                    || packet.selectedSlot < 0 || packet.selectedSlot >= 9
+                    || !ModNetwork.isValidHotbarSlot(packet.selectedSlot)
                     || player.getInventory().selected != packet.selectedSlot) {
                 return;
             }
@@ -33,20 +33,12 @@ public record ResizeHammerPacket(int direction, int selectedSlot) {
             if (!resized.hammer()) {
                 return;
             }
-            sync(player);
+            ModNetwork.syncInventory(player);
             player.displayClientMessage(new TranslatableComponent(
                     "message.dynamichammer.size",
                     HammerSettings.diameter(resized.widthRadius()),
                     HammerSettings.diameter(resized.heightRadius())), true);
         });
-        NetworkCompletion.finish(context);
-    }
-
-    static void sync(ServerPlayer player) {
-        player.getInventory().setChanged();
-        player.inventoryMenu.broadcastChanges();
-        if (player.containerMenu != player.inventoryMenu) {
-            player.containerMenu.broadcastChanges();
-        }
+        context.setPacketHandled(true);
     }
 }

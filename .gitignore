@@ -1,5 +1,9 @@
 .gradle/
 .idea/
+.vscode/
+.project
+.classpath
+.settings/
 build/
 run/
 logs/
@@ -8,3 +12,5 @@ out/
 *.ipr
 *.iws
 local.properties
+.DS_Store
+Thumbs.db

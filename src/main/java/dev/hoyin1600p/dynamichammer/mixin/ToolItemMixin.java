@@ -1,6 +1,6 @@
 package dev.hoyin1600p.dynamichammer.mixin;
 
-import dev.hoyin1600p.dynamichammer.logic.HammerPositionLogic;
+import dev.hoyin1600p.dynamichammer.hammer.HammerPositionLogic;
 import iskallia.vault.item.tool.ToolItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,6 +32,9 @@ public abstract class ToolItemMixin {
     private static void dynamichammer$getHammerPositions(Level world, ItemStack stack, BlockPos origin,
                                                          Direction face, Entity entity,
                                                          CallbackInfoReturnable<Iterator<BlockPos>> cir) {
-        HammerPositionLogic.apply(world, stack, origin, face, entity, cir);
+        Iterator<BlockPos> positions = HammerPositionLogic.getHammerPositions(world, stack, origin, face, entity);
+        if (positions != null) {
+            cir.setReturnValue(positions);
+        }
     }
 }

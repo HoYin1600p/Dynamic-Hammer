@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class UpdateManifestParserTest {
     private static final String DOWNLOAD_URL =
-            "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator";
+            "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers";
 
     @Test
     void parsesCriticalUpdateFromForgeManifestSchema() {
@@ -27,8 +27,8 @@ class UpdateManifestParserTest {
 
         UpdateNotice notice = UpdateManifestParser.parse(
                 json,
-                "vhaccelerator",
-                "VH Accelerator",
+                "dynamichammer",
+                "Dynamic Hammer",
                 "1.0.12",
                 "1.18.2",
                 DOWNLOAD_URL
@@ -50,8 +50,8 @@ class UpdateManifestParserTest {
 
         assertTrue(UpdateManifestParser.parse(
                 json,
-                "vhaccelerator",
-                "VH Accelerator",
+                "dynamichammer",
+                "Dynamic Hammer",
                 "1.0.13",
                 "1.18.2",
                 DOWNLOAD_URL
@@ -64,8 +64,8 @@ class UpdateManifestParserTest {
                 RuntimeException.class,
                 () -> UpdateManifestParser.parse(
                         "not json",
-                        "vhaccelerator",
-                        "VH Accelerator",
+                        "dynamichammer",
+                        "Dynamic Hammer",
                         "1.0.11",
                         "1.18.2",
                         DOWNLOAD_URL
@@ -79,8 +79,8 @@ class UpdateManifestParserTest {
                 IllegalArgumentException.class,
                 () -> UpdateManifestParser.parse(
                         "{\"promos\":{\"1.19-latest\":\"1.0.12\"}}",
-                        "vhaccelerator",
-                        "VH Accelerator",
+                        "dynamichammer",
+                        "Dynamic Hammer",
                         "1.0.11",
                         "1.18.2",
                         DOWNLOAD_URL

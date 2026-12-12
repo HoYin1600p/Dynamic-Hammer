@@ -1,4 +1,4 @@
-package dev.hoyin1600p.dynamichammer.client;
+package dev.hoyin1600p.dynamichammer.client.config;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,5 +64,16 @@ class HammerPresetsTest {
     @Test
     void missingFileMeansNoPresets() {
         assertTrue(HammerPresets.load(configDir.resolve(HammerPresets.FILE_NAME)).isEmpty());
+    }
+
+    @Test
+    void cleansUpTemporaryFileWhenAtomicMoveFails() throws IOException {
+        Path blockedTarget = configDir.resolve(HammerPresets.FILE_NAME);
+        Files.createDirectories(blockedTarget);
+        Files.writeString(blockedTarget.resolve("blocker.txt"), "occupied", StandardCharsets.UTF_8);
+
+        HammerPresets.save(blockedTarget, List.of(new HammerPresets.Preset("Blocked", 1, 1, 0, 0, null)));
+
+        assertFalse(Files.exists(blockedTarget.resolveSibling(HammerPresets.FILE_NAME + ".tmp")));
     }
 }

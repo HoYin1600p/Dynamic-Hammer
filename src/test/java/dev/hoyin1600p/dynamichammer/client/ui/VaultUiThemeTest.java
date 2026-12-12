@@ -34,20 +34,20 @@ class VaultUiThemeTest {
                 throw new ClassNotFoundException(name);
             }
         };
-        VaultUiTheme.Hooks hooks = VaultUiTheme.resolveHooks(emptyLoader);
+        VaultStyleBridge.Hooks hooks = VaultStyleBridge.resolveHooks(emptyLoader);
         assertNull(hooks.drawWithOwnColours());
-        assertEquals(VaultUiTheme.FALLBACK_DARK, hooks.readCurrentPalette());
+        assertEquals(VaultUiTheme.FALLBACK_DARK, VaultStyleBridge.readCurrentPalette(hooks));
 
         AtomicInteger runs = new AtomicInteger();
-        VaultUiTheme.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
+        VaultStyleBridge.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
         assertEquals(1, runs.get());
     }
 
     @Test
     void vanillaLightReturnedWhenGuiStylePaletteIsNull() {
         SyntheticVaultClassLoader loader = SyntheticVaultClassLoader.forStyle(null);
-        VaultUiTheme.Hooks hooks = VaultUiTheme.resolveHooks(loader);
-        assertEquals(VaultUiTheme.VANILLA_LIGHT, hooks.readCurrentPalette());
+        VaultStyleBridge.Hooks hooks = VaultStyleBridge.resolveHooks(loader);
+        assertEquals(VaultUiTheme.VANILLA_LIGHT, VaultStyleBridge.readCurrentPalette(hooks));
     }
 
     @Test
@@ -57,22 +57,22 @@ class VaultUiThemeTest {
                 0xEFE8FF, 0xB4A7CF, false
         );
         SyntheticVaultClassLoader loader = SyntheticVaultClassLoader.forStyle(expected);
-        VaultUiTheme.Hooks hooks = VaultUiTheme.resolveHooks(loader);
-        assertEquals(expected, hooks.readCurrentPalette());
+        VaultStyleBridge.Hooks hooks = VaultStyleBridge.resolveHooks(loader);
+        assertEquals(expected, VaultStyleBridge.readCurrentPalette(hooks));
 
         VaultUiTheme.Palette expectedLight = new VaultUiTheme.Palette(
                 0xF2DDE4, 0xD9BCC7, 0xFFF5F8, 0x9C7886, 0x7A5A66, 0x261B20,
                 0x3D2630, 0x6B4C59, true
         );
         SyntheticVaultClassLoader lightLoader = SyntheticVaultClassLoader.forStyle(expectedLight);
-        VaultUiTheme.Hooks lightHooks = VaultUiTheme.resolveHooks(lightLoader);
-        assertEquals(expectedLight, lightHooks.readCurrentPalette());
+        VaultStyleBridge.Hooks lightHooks = VaultStyleBridge.resolveHooks(lightLoader);
+        assertEquals(expectedLight, VaultStyleBridge.readCurrentPalette(lightHooks));
     }
 
     @Test
     void syntheticVaultHookTracksDepthAndPropagatesActionExceptionsWithoutReRunning() throws Exception {
         SyntheticVaultClassLoader loader = SyntheticVaultClassLoader.forColours(false);
-        VaultUiTheme.Hooks hooks = VaultUiTheme.resolveHooks(loader);
+        VaultStyleBridge.Hooks hooks = VaultStyleBridge.resolveHooks(loader);
         assertNotNull(hooks.drawWithOwnColours(), "Synthetic GuiStyleColours hook should resolve");
 
         Class<?> coloursClass = Class.forName(GUI_STYLE_COLOURS.replace('/', '.'), true, loader);
@@ -80,7 +80,7 @@ class VaultUiThemeTest {
 
         AtomicInteger runs = new AtomicInteger();
         AtomicInteger observedDepth = new AtomicInteger(-1);
-        VaultUiTheme.invokeDrawWithOwnColours(hooks, () -> {
+        VaultStyleBridge.invokeDrawWithOwnColours(hooks, () -> {
             runs.incrementAndGet();
             try {
                 observedDepth.set(depthField.getInt(null));
@@ -96,7 +96,7 @@ class VaultUiThemeTest {
         IllegalStateException boom = new IllegalStateException("render failure");
         AtomicInteger throwingRuns = new AtomicInteger();
         IllegalStateException thrown = assertThrows(IllegalStateException.class, () ->
-                VaultUiTheme.invokeDrawWithOwnColours(hooks, () -> {
+                VaultStyleBridge.invokeDrawWithOwnColours(hooks, () -> {
                     throwingRuns.incrementAndGet();
                     throw boom;
                 })
@@ -110,16 +110,16 @@ class VaultUiThemeTest {
     @Test
     void brokenHookBeforeActionRunsFallsBackOnceAndDisablesHook() {
         SyntheticVaultClassLoader loader = SyntheticVaultClassLoader.forColours(true);
-        VaultUiTheme.Hooks hooks = VaultUiTheme.resolveHooks(loader);
+        VaultStyleBridge.Hooks hooks = VaultStyleBridge.resolveHooks(loader);
         assertNotNull(hooks.drawWithOwnColours());
         assertFalse(hooks.isDrawHookFailed());
 
         AtomicInteger runs = new AtomicInteger();
-        VaultUiTheme.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
+        VaultStyleBridge.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
         assertEquals(1, runs.get(), "fallback must still run drawAction once");
         assertTrue(hooks.isDrawHookFailed(), "broken hook should be cached as failed to stop retrying every frame");
 
-        VaultUiTheme.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
+        VaultStyleBridge.invokeDrawWithOwnColours(hooks, runs::incrementAndGet);
         assertEquals(2, runs.get());
     }
 
@@ -132,6 +132,15 @@ class VaultUiThemeTest {
         assertFalse(dark.light());
         assertNotEquals(light.labelRgb(), dark.labelRgb());
         assertNotEquals(light.panelArgb(), dark.panelArgb());
+        assertNotEquals(light.backdropArgb(), dark.backdropArgb());
+        assertNotEquals(light.versionAccentRgb(), dark.versionAccentRgb());
+        assertNotEquals(light.linkHintRgb(), dark.linkHintRgb());
+        assertEquals(0xFF000000, light.backdropArgb() & 0xFF000000);
+        assertEquals(0xFF000000, dark.backdropArgb() & 0xFF000000);
+        assertEquals(0, light.versionAccentRgb() & 0xFF000000);
+        assertEquals(0, dark.versionAccentRgb() & 0xFF000000);
+        assertEquals(0, light.linkHintRgb() & 0xFF000000);
+        assertEquals(0, dark.linkHintRgb() & 0xFF000000);
         assertNotEquals(VaultUiTheme.updateAccentRgb(true, dark), VaultUiTheme.updateAccentRgb(false, dark));
         assertNotEquals(VaultUiTheme.updateAccentRgb(true, light), VaultUiTheme.updateAccentRgb(false, light));
         assertEquals(0xFF000000, light.panelArgb() & 0xFF000000);
@@ -140,6 +149,16 @@ class VaultUiThemeTest {
         assertEquals(0xFF123456, VaultUiTheme.opaque(0x123456));
         assertEquals(0xFF000000, VaultUiTheme.blend(0x000000, 0xFFFFFF, 0.0f));
         assertEquals(0xFFFFFFFF, VaultUiTheme.blend(0x000000, 0xFFFFFF, 1.0f));
+    }
+
+    @Test
+    void scrollbarThumbHeightEnforcesBoundsAndMinimumFloor() {
+        assertEquals(50, VaultUiTheme.scrollbarThumbHeight(100, 100, 200));
+        assertEquals(20, VaultUiTheme.scrollbarThumbHeight(100, 10, 1000));
+        assertEquals(12, VaultUiTheme.scrollbarThumbHeight(12, 10, 200));
+        assertEquals(100, VaultUiTheme.scrollbarThumbHeight(100, 200, 100));
+        assertEquals(100, VaultUiTheme.scrollbarThumbHeight(100, 50, 0));
+        assertEquals(0, VaultUiTheme.scrollbarThumbHeight(0, 50, 100));
     }
 
     /**

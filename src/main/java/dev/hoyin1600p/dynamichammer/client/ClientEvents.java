@@ -2,12 +2,14 @@ package dev.hoyin1600p.dynamichammer.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.hoyin1600p.dynamichammer.DynamicHammer;
-import dev.hoyin1600p.dynamichammer.HammerSettings;
-import dev.hoyin1600p.dynamichammer.network.ModNetwork;
-import dev.hoyin1600p.dynamichammer.network.ResizeHammerPacket;
+import dev.hoyin1600p.dynamichammer.client.config.DynamicHammerClientConfig;
 import dev.hoyin1600p.dynamichammer.client.ui.DynamicHammerSettingsScreen;
+import dev.hoyin1600p.dynamichammer.client.ui.HammerConfigScreen;
 import dev.hoyin1600p.dynamichammer.client.ui.VaultOptionsIntegration;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
+import dev.hoyin1600p.dynamichammer.hammer.HammerSettings;
+import dev.hoyin1600p.dynamichammer.network.ModNetwork;
+import dev.hoyin1600p.dynamichammer.network.ResizeHammerPacket;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -26,6 +28,11 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientEvents {
+    private static final String UPDATE_MANIFEST_URL =
+            "https://raw.githubusercontent.com/HoYin1600p/Dynamic-Hammer/main/update.json";
+    private static final String CURSEFORGE_URL =
+            "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers";
+
     public static final KeyMapping OPEN_CONFIG = new KeyMapping(
             "key.dynamichammer.open_config",
             InputConstants.Type.KEYSYM,
@@ -34,6 +41,10 @@ public final class ClientEvents {
     );
 
     private ClientEvents() {
+    }
+
+    private static String openConfigKeyLabel() {
+        return OPEN_CONFIG.getTranslatedKeyMessage().getString();
     }
 
     @Mod.EventBusSubscriber(modid = DynamicHammer.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -46,9 +57,8 @@ public final class ClientEvents {
                 UpdateNoticeService.initialize(
                         DynamicHammer.MOD_ID,
                         "Dynamic Hammer",
-                        "https://raw.githubusercontent.com/HoYin1600p/"
-                                + "Dynamic-Hammer/main/update.json",
-                        "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers",
+                        UPDATE_MANIFEST_URL,
+                        CURSEFORGE_URL,
                         DynamicHammerClientConfig.updateChecksEnabled(),
                         DynamicHammerClientConfig.updateNoticeFilter()
                 );
@@ -56,11 +66,13 @@ public final class ClientEvents {
                         container.registerExtensionPoint(
                                 ConfigGuiHandler.ConfigGuiFactory.class,
                                 () -> new ConfigGuiHandler.ConfigGuiFactory(
-                                        (minecraft, parent) -> DynamicHammerSettingsScreen.create(parent)
+                                        (minecraft, parent) -> DynamicHammerSettingsScreen.create(
+                                                parent, ClientEvents::openConfigKeyLabel
+                                        )
                                 )
                         )
                 );
-                VaultOptionsIntegration.registerIfAvailable();
+                VaultOptionsIntegration.registerIfAvailable(ClientEvents::openConfigKeyLabel);
             });
         }
     }
@@ -68,9 +80,7 @@ public final class ClientEvents {
     @Mod.EventBusSubscriber(modid = DynamicHammer.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
     public static final class ForgeBus {
         @SubscribeEvent
-        public static void onRegisterClientCommands(
-                RegisterClientCommandsEvent event
-        ) {
+        public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
             DynamicHammerClientCommands.register(event);
         }
 
@@ -104,7 +114,7 @@ public final class ClientEvents {
             }
 
             int direction = event.getScrollDelta() > 0.0D ? 1 : -1;
-            ModNetwork.CHANNEL.sendToServer(new ResizeHammerPacket(
+            ModNetwork.sendToServer(new ResizeHammerPacket(
                     direction, minecraft.player.getInventory().selected));
             event.setCanceled(true);
         }

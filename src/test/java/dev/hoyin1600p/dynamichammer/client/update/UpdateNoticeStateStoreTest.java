@@ -13,7 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class UpdateNoticeStateStoreTest {
     private static final String DOWNLOAD_URL =
-            "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator";
+            "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers";
 
     @TempDir
     Path temporaryDirectory;
@@ -103,8 +103,8 @@ class UpdateNoticeStateStoreTest {
 
     private static UpdateNotice notice() {
         return new UpdateNotice(
-                "vhaccelerator",
-                "VH Accelerator",
+                "dynamichammer",
+                "Dynamic Hammer",
                 "1.0.12",
                 UpdateNotice.Severity.NORMAL,
                 "Update Notifications",

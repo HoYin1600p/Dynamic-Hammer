@@ -13,6 +13,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -192,7 +193,7 @@ class UpdateManifestFetcherTest {
         );
     }
 
-    private java.util.concurrent.CompletableFuture<Optional<UpdateNotice>> fetch(
+    private CompletableFuture<Optional<UpdateNotice>> fetch(
             String path
     ) {
         return UpdateManifestFetcher.fetch(
