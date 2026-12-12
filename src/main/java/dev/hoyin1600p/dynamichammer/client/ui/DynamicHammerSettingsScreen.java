@@ -13,10 +13,8 @@ import dev.hoyin1600p.dynamichammer.client.HammerPresets;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNotice;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeFilter;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -317,10 +315,8 @@ public final class DynamicHammerSettingsScreen extends Screen {
             if (availW >= 36) {
                 boolean critical = notice.severity() == UpdateNotice.Severity.CRITICAL;
                 int accent = VaultUiTheme.updateAccentRgb(critical, p);
-                String label = I18n.get(critical
-                        ? "screen.dynamichammer.settings.update.badge.critical"
-                        : "screen.dynamichammer.settings.update.badge.normal");
-                String fitted = fitPillText(label, availW - 8);
+                String fullLabel = formatUpdateBadgeLabel(notice, I18n::get);
+                String fitted = fitPillText(fullLabel, availW - 8);
                 int pillW = this.font.width(fitted) + 8;
                 int pillY = headerY + 4;
                 Rect rect = new Rect(badgeX, pillY, pillW, 11);
@@ -495,7 +491,7 @@ public final class DynamicHammerSettingsScreen extends Screen {
         List<FormattedCharSequence> body = notice.message().isBlank()
                 ? List.of()
                 : this.font.split(new TextComponent(notice.message()), bodyWrap);
-        String hint = isSafeHttpsUrl(notice.downloadUrl())
+        String hint = UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl())
                 ? I18n.get("screen.dynamichammer.settings.update.tooltip.click")
                 : null;
         int hintRgb = p.light() ? 0x1A6B8A : 0x55FFFF;
@@ -510,9 +506,9 @@ public final class DynamicHammerSettingsScreen extends Screen {
         // Header update badge -> confirm & open CurseForge download page
         if (button == 0 && updateBadgeRect != null && updateBadgeRect.contains(mouseX, mouseY)) {
             UpdateNotice notice = UpdateNoticeService.currentNotice();
-            if (notice != null && isSafeHttpsUrl(notice.downloadUrl()) && this.minecraft != null) {
+            if (notice != null && UpdateNoticeService.isSafeDownloadUrl(notice.downloadUrl()) && this.minecraft != null) {
                 playClick();
-                String url = notice.downloadUrl().trim();
+                String url = notice.downloadUrl();
                 this.minecraft.setScreen(new ConfirmLinkScreen(confirmed -> {
                     if (confirmed) {
                         Util.getPlatform().openUri(url);
@@ -748,20 +744,18 @@ public final class DynamicHammerSettingsScreen extends Screen {
         return this.font.plainSubstrByWidth(text, maxTextWidth - ellipsisW) + ellipsis;
     }
 
-    static boolean isSafeHttpsUrl(String url) {
-        if (url == null || url.isBlank()) {
-            return false;
+    static String formatUpdateBadgeLabel(
+            UpdateNotice notice,
+            java.util.function.BiFunction<String, Object[], String> translator
+    ) {
+        String key = notice.severity() == UpdateNotice.Severity.CRITICAL
+                ? "screen.dynamichammer.settings.update.badge.critical"
+                : "screen.dynamichammer.settings.update.badge.normal";
+        String base = translator.apply(key, new Object[] {notice.targetVersion()});
+        if (notice.message() != null && !notice.message().isBlank()) {
+            return base + " - " + notice.message().trim();
         }
-        try {
-            URI uri = URI.create(url.trim());
-            String host = uri.getHost();
-            return "https".equalsIgnoreCase(uri.getScheme())
-                    && host != null
-                    && (host.equalsIgnoreCase("curseforge.com")
-                    || host.toLowerCase(Locale.ROOT).endsWith(".curseforge.com"));
-        } catch (IllegalArgumentException ignored) {
-            return false;
-        }
+        return base;
     }
 
     private static boolean hit(double mx, double my, int x, int y, int w, int h) {

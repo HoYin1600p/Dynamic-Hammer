@@ -51,6 +51,7 @@ public final class UpdateNoticeService {
     private static UpdateNoticeStateStore stateStore;
     private static final UpdateNoticeSession SESSION =
             new UpdateNoticeSession();
+    private static final UpdateRetryPolicy RETRY = new UpdateRetryPolicy();
     private static CompletableFuture<Optional<UpdateNotice>> updateRequest;
     private static UpdateNotice fetchedNotice;
     private static UpdateNotice currentNotice;
@@ -138,12 +139,33 @@ public final class UpdateNoticeService {
         }
     }
 
+    public static synchronized UpdateNotice currentNotice() {
+        return enabled ? currentNotice : null;
+    }
+
+    public static boolean isSafeDownloadUrl(String downloadUrl) {
+        if (downloadUrl == null || downloadUrl.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(downloadUrl);
+            String host = uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null
+                    && (host.equalsIgnoreCase("curseforge.com")
+                    || host.toLowerCase(Locale.ROOT).endsWith(".curseforge.com"));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
     public static synchronized void setEnabled(boolean requestedEnabled) {
         if (registration == null || enabled == requestedEnabled) {
             return;
         }
 
         enabled = requestedEnabled;
+        RETRY.reset();
         if (enabled) {
             startUpdateRequest();
             return;
@@ -177,11 +199,7 @@ public final class UpdateNoticeService {
         recordEligibleLaunchAndNotify();
     }
 
-    public static synchronized UpdateNotice currentNotice() {
-        return enabled ? currentNotice : null;
-    }
-
-    private static void startUpdateRequest() {
+    private static synchronized void startUpdateRequest() {
         fetchedNotice = null;
         currentNotice = null;
         refreshTicks = 0;
@@ -203,6 +221,10 @@ public final class UpdateNoticeService {
         }
         if (stateStore != null) {
             stateStore.tick();
+        }
+        if (enabled && resultResolved && RETRY.tick()) {
+            startUpdateRequest();
+            return;
         }
         if (!enabled || resultResolved) {
             return;
@@ -306,9 +328,11 @@ public final class UpdateNoticeService {
         try {
             fetchedNotice = updateRequest.join().orElse(null);
             currentNotice = filteredNotice(fetchedNotice);
+            RETRY.reset();
         } catch (CompletionException exception) {
             fetchedNotice = null;
             currentNotice = null;
+            boolean retryScheduled = RETRY.onFailure();
             Throwable cause = exception.getCause() == null
                     ? exception
                     : exception.getCause();
@@ -318,6 +342,9 @@ public final class UpdateNoticeService {
                     registration.manifestUri(),
                     cause.toString()
             );
+            if (retryScheduled) {
+                LOGGER.debug("Update manifest fetch will be retried");
+            }
         }
         if (currentNotice == null) {
             return;
@@ -449,13 +476,7 @@ public final class UpdateNoticeService {
 
             validateManifestUri(manifestUri);
 
-            URI downloadUri = URI.create(downloadUrl);
-            String host = downloadUri.getHost();
-            if (!"https".equalsIgnoreCase(downloadUri.getScheme())
-                    || host == null
-                    || !(host.equalsIgnoreCase("curseforge.com")
-                    || host.toLowerCase(Locale.ROOT)
-                    .endsWith(".curseforge.com"))) {
+            if (!isSafeDownloadUrl(downloadUrl)) {
                 throw new IllegalArgumentException(
                         "Update download URL must be an HTTPS CurseForge URL"
                 );

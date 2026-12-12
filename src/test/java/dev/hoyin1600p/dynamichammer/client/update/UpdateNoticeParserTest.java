@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class UpdateNoticeParserTest {
     private static final String DOWNLOAD_URL =
-            "https://www.curseforge.com/minecraft/mc-mods/vh-accelerator";
+            "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers";
 
     @Test
     void parsesCriticalTargetMessage() {
@@ -73,6 +73,49 @@ class UpdateNoticeParserTest {
 
         assertEquals("1.0.12", notice.targetVersion());
         assertEquals("Stable Release", notice.message());
+    }
+
+    @Test
+    void stripsSectionSignFormattingAndControlCharacters() {
+        UpdateNotice notice = UpdateNoticeParser.parse(
+                "dynamichammer",
+                "1.0.11",
+                "1.0.12",
+                Map.of("1.0.12", "§cRed §lBold\u0007 text"),
+                "Dynamic Hammer",
+                DOWNLOAD_URL
+        ).orElseThrow();
+
+        assertEquals("Red Bold text", notice.message());
+    }
+
+    @Test
+    void truncatesWithoutSplittingASurrogatePair() {
+        String emoji = new String(Character.toChars(0x1F600));
+        String raw = "a".repeat(94) + emoji + "tail";
+
+        String message = UpdateNoticeParser.parseMessage(raw).message();
+
+        assertEquals("a".repeat(94) + emoji + "…", message);
+        assertTrue(!Character.isHighSurrogate(
+                message.charAt(message.length() - 2)
+        ));
+    }
+
+    @Test
+    void skipsPlaceholderAndUnknownCurrentVersions() {
+        for (String current : new String[] {
+                "${file.jarVersion}", "NONE", "0.0NONE", "dev", " "
+        }) {
+            assertTrue(UpdateNoticeParser.parse(
+                    "dynamichammer",
+                    current,
+                    "1.0.12",
+                    Map.of(),
+                    "Dynamic Hammer",
+                    DOWNLOAD_URL
+            ).isEmpty(), current);
+        }
     }
 
     @Test
