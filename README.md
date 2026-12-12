@@ -31,7 +31,7 @@ The hammer's jewel-derived maximum remains the server-controlled limit. Dynamic 
 Dynamic Hammer stores named hammer presets locally on your client in `config/dynamic_hammer_presets.json` (presets never leave the client and are clamped to the held hammer's server-approved limits when applied):
 
 - **From the Hammer Editor:** Click **Presets** while editing a held hammer to save the current dimensions, strike point, and custom shape under a name, load any saved preset onto the hammer, or delete presets.
-- **Standalone Preset Manager:** Open **Saved Presets → Manage...** from the Dynamic Hammer settings screen (accessible from the main menu, Vault Options, or Forge Mods list) to inspect or delete saved presets even when not holding a hammer.
+- **Standalone Preset Manager:** Open **Saved Presets → Manage...** from the Dynamic Hammer settings screen (accessible from Vault Options or Forge's **Mods → Dynamic Hammer → Config**) to inspect or delete saved presets even when not holding a hammer.
 
 ## Settings & Update Notices
 

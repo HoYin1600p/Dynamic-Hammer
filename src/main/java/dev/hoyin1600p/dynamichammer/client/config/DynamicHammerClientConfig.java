@@ -59,7 +59,11 @@ public final class DynamicHammerClientConfig {
         save();
     }
 
-    /** Persists the update-check preference and updates the live {@link UpdateNoticeService}. */
+    /**
+     * Persists the update-check preference and updates the live {@link UpdateNoticeService}.
+     * Lock ordering is strictly one-way ({@code DynamicHammerClientConfig -> UpdateNoticeService});
+     * {@code UpdateNoticeService} must never call back into this class.
+     */
     public static synchronized void applyUpdateChecksEnabled(boolean enabled) {
         setUpdateChecksEnabled(enabled);
         UpdateNoticeService.setEnabled(enabled);

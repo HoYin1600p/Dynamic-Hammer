@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public final class ModNetwork {
     private static final String PROTOCOL = "3";
-    private static SimpleChannel channel;
+    private static volatile SimpleChannel channel;
 
     private ModNetwork() {
     }
