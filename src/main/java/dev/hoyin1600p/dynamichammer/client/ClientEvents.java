@@ -5,6 +5,8 @@ import dev.hoyin1600p.dynamichammer.DynamicHammer;
 import dev.hoyin1600p.dynamichammer.HammerSettings;
 import dev.hoyin1600p.dynamichammer.network.ModNetwork;
 import dev.hoyin1600p.dynamichammer.network.ResizeHammerPacket;
+import dev.hoyin1600p.dynamichammer.client.ui.DynamicHammerSettingsScreen;
+import dev.hoyin1600p.dynamichammer.client.ui.VaultOptionsIntegration;
 import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -12,10 +14,12 @@ import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ClientRegistry;
+import net.minecraftforge.client.ConfigGuiHandler;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -38,15 +42,26 @@ public final class ClientEvents {
         public static void onClientSetup(FMLClientSetupEvent event) {
             DynamicHammerClientConfig.load(FMLPaths.CONFIGDIR.get());
             ClientRegistry.registerKeyBinding(OPEN_CONFIG);
-            event.enqueueWork(() -> UpdateNoticeService.initialize(
-                    DynamicHammer.MOD_ID,
-                    "Dynamic Hammer",
-                    "https://raw.githubusercontent.com/HoYin1600p/"
-                            + "Dynamic-Hammer/main/update.json",
-                    "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers",
-                    DynamicHammerClientConfig.updateChecksEnabled(),
-                    DynamicHammerClientConfig.updateNoticeFilter()
-            ));
+            event.enqueueWork(() -> {
+                UpdateNoticeService.initialize(
+                        DynamicHammer.MOD_ID,
+                        "Dynamic Hammer",
+                        "https://raw.githubusercontent.com/HoYin1600p/"
+                                + "Dynamic-Hammer/main/update.json",
+                        "https://www.curseforge.com/minecraft/mc-mods/dynamic-hammers",
+                        DynamicHammerClientConfig.updateChecksEnabled(),
+                        DynamicHammerClientConfig.updateNoticeFilter()
+                );
+                ModList.get().getModContainerById(DynamicHammer.MOD_ID).ifPresent(container ->
+                        container.registerExtensionPoint(
+                                ConfigGuiHandler.ConfigGuiFactory.class,
+                                () -> new ConfigGuiHandler.ConfigGuiFactory(
+                                        (minecraft, parent) -> DynamicHammerSettingsScreen.create(parent)
+                                )
+                        )
+                );
+                VaultOptionsIntegration.registerIfAvailable();
+            });
         }
     }
 

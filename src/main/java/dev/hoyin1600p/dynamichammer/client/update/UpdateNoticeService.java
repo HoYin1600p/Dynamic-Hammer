@@ -177,6 +177,10 @@ public final class UpdateNoticeService {
         recordEligibleLaunchAndNotify();
     }
 
+    public static synchronized UpdateNotice currentNotice() {
+        return enabled ? currentNotice : null;
+    }
+
     private static void startUpdateRequest() {
         fetchedNotice = null;
         currentNotice = null;

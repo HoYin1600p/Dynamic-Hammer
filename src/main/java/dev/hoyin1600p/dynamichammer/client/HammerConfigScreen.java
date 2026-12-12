@@ -26,6 +26,7 @@ public final class HammerConfigScreen extends Screen {
     private static final int UNAVAILABLE_COLOR = 0xFF272B31;
     private final ItemStack stack;
     private final int selectedSlot;
+    private final Screen parent;
     private final int maximumRadius;
     private int widthRadius;
     private int heightRadius;
@@ -41,9 +42,14 @@ public final class HammerConfigScreen extends Screen {
     private int cellPixels;
 
     public HammerConfigScreen(ItemStack stack, int selectedSlot) {
+        this(stack, selectedSlot, null);
+    }
+
+    public HammerConfigScreen(ItemStack stack, int selectedSlot, Screen parent) {
         super(new TranslatableComponent("screen.dynamichammer.title"));
         this.stack = stack;
         this.selectedSlot = selectedSlot;
+        this.parent = parent;
         HammerSettings.Configuration configuration = HammerSettings.configuration(stack);
         this.maximumRadius = configuration.maximumRadius();
         this.widthRadius = configuration.widthRadius();
@@ -84,7 +90,11 @@ public final class HammerConfigScreen extends Screen {
 
         addRenderableWidget(new Button(this.width - 112, 32, 100, 20,
                 new TranslatableComponent("screen.dynamichammer.presets.button"),
-                button -> minecraft.setScreen(new HammerPresetScreen(this))));
+                button -> {
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(new HammerPresetScreen(this));
+                    }
+                }));
 
         int buttonsY = gridTop + gridPixels + 54;
         addRenderableWidget(new Button(centerX - 104, buttonsY, 100, 20,
@@ -283,6 +293,13 @@ public final class HammerConfigScreen extends Screen {
                 : customShape
                 ? "screen.dynamichammer.custom_shape_saved"
                 : "screen.dynamichammer.custom_shape_off");
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(this.parent);
+        }
     }
 
     @Override
