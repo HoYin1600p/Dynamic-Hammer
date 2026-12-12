@@ -153,7 +153,7 @@ public final class VaultOptionsIntegration {
             Method tabMethod,
             Method sectionMethod
     ) {
-        int lastQolIndex = -1;
+        int lastQolBeforeOptimizationIndex = -1;
         int firstOptimizationIndex = -1;
         for (int i = 0; i < entries.size(); i++) {
             Object existing = entries.get(i);
@@ -166,8 +166,8 @@ public final class VaultOptionsIntegration {
                     continue;
                 }
                 Object section = sectionMethod.invoke(existing);
-                if (SECTION_NAME.equals(section)) {
-                    lastQolIndex = i;
+                if (SECTION_NAME.equals(section) && firstOptimizationIndex < 0) {
+                    lastQolBeforeOptimizationIndex = i;
                 } else if (firstOptimizationIndex < 0 && OPTIMIZATION_SECTION_NAME.equals(section)) {
                     firstOptimizationIndex = i;
                 }
@@ -175,8 +175,8 @@ public final class VaultOptionsIntegration {
                 // Skip elements whose reflective accessors fail unexpectedly.
             }
         }
-        if (lastQolIndex >= 0) {
-            entries.add(lastQolIndex + 1, entry);
+        if (lastQolBeforeOptimizationIndex >= 0) {
+            entries.add(lastQolBeforeOptimizationIndex + 1, entry);
         } else if (firstOptimizationIndex >= 0) {
             entries.add(firstOptimizationIndex, entry);
         } else {

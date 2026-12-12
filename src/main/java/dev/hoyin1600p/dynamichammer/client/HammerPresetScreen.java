@@ -184,6 +184,6 @@ public final class HammerPresetScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return this.hammerScreen == null && this.parent != null && this.parent.isPauseScreen();
+        return this.parent != null && this.parent.isPauseScreen();
     }
 }

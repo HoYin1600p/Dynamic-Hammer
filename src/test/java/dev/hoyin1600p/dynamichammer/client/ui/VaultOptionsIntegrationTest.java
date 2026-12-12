@@ -162,6 +162,28 @@ final class VaultOptionsIntegrationTest {
     }
 
     @Test
+    void insertsBeforeOptimizationModsEvenWhenAnotherQolEntryAppearsAfterOptimizationMods() throws Exception {
+        SyntheticVaultClassLoader loader = new SyntheticVaultClassLoader(true);
+        Object vaultTab = enumTab(loader, "VAULT");
+
+        assertTrue(VaultOptionsIntegration.registerWithClassLoader(loader, () -> {}, () -> null));
+        Consumer<List<Object>> consumer = registeredConsumers(loader).get(0);
+
+        List<Object> entries = new ArrayList<>();
+        entries.add(newButtonEntry(loader, "vault_general", vaultTab, "General"));
+        entries.add(newButtonEntry(loader, "vro_settings", vaultTab, "Optimization Mods"));
+        entries.add(newButtonEntry(loader, "other_qol", vaultTab, "QOL"));
+
+        consumer.accept(entries);
+
+        assertEquals(
+                List.of("vault_general", "dynamichammer_settings", "vro_settings", "other_qol"),
+                entryIds(entries)
+        );
+        assertEquals("QOL", entrySection(entries.get(1)));
+    }
+
+    @Test
     void ignoresQolAndOptimizationModsEntriesOnOtherTabs() throws Exception {
         SyntheticVaultClassLoader loader = new SyntheticVaultClassLoader(true);
         Object vaultTab = enumTab(loader, "VAULT");

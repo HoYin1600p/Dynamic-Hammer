@@ -1,21 +1,21 @@
 package dev.hoyin1600p.dynamichammer;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.hoyin1600p.dynamichammer.logic.HammerPositionLogic;
-import dev.hoyin1600p.dynamichammer.network.ConfigureHammerPacket;
-import dev.hoyin1600p.dynamichammer.network.ModNetwork;
-import dev.hoyin1600p.dynamichammer.network.ResizeHammerPacket;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayDeque;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -31,44 +31,79 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.TypePath;
 
 /**
- * Verifies dedicated-server safety by confirming that the mod entry point and common/server
- * classes contain no bytecode references to client-only classes.
+ * Verifies dedicated-server safety by scanning every compiled main class outside
+ * {@code dev.hoyin1600p.dynamichammer.client.*} and confirming none reference client-only classes.
  */
 final class ServerIsolationTest {
-    private static final List<Class<?>> COMMON_AND_SERVER_CLASSES = List.of(
-            DynamicHammer.class,
-            HammerSettings.class,
-            HammerPositionLogic.class,
-            ModNetwork.class,
-            ConfigureHammerPacket.class,
-            ResizeHammerPacket.class
+    private static final String CLIENT_PACKAGE_PREFIX = "dev/hoyin1600p/dynamichammer/client/";
+
+    private static final List<String> REQUIRED_NON_CLIENT_CLASSES = List.of(
+            "dev/hoyin1600p/dynamichammer/DynamicHammer",
+            "dev/hoyin1600p/dynamichammer/HammerSettings",
+            "dev/hoyin1600p/dynamichammer/logic/HammerPositionLogic",
+            "dev/hoyin1600p/dynamichammer/network/ModNetwork",
+            "dev/hoyin1600p/dynamichammer/network/ConfigureHammerPacket",
+            "dev/hoyin1600p/dynamichammer/network/ResizeHammerPacket",
+            "dev/hoyin1600p/dynamichammer/network/NetworkCompletion",
+            "dev/hoyin1600p/dynamichammer/mixin/ToolItemMixin",
+            "dev/hoyin1600p/dynamichammer/mixin/AsgardToolItemMixin",
+            "dev/hoyin1600p/dynamichammer/mixin/DynamicHammerMixinPlugin"
     );
 
     @Test
-    void commonAndServerClassesNeverReferenceClientClasses() throws IOException {
-        ClassLoader loader = ServerIsolationTest.class.getClassLoader();
-        Deque<String> queue = new ArrayDeque<>();
-        Set<String> visited = new LinkedHashSet<>();
-
-        for (Class<?> root : COMMON_AND_SERVER_CLASSES) {
-            queue.add(root.getName().replace('.', '/'));
-        }
-        queue.add("dev/hoyin1600p/dynamichammer/network/NetworkCompletion");
-
+    void allNonClientMainClassesNeverReferenceClientClasses() throws IOException, URISyntaxException {
+        Path classesRoot = Path.of(
+                DynamicHammer.class.getProtectionDomain().getCodeSource().getLocation().toURI()
+        );
+        Set<String> scannedClasses = new LinkedHashSet<>();
         List<String> violations = new ArrayList<>();
-        while (!queue.isEmpty()) {
-            String internalName = queue.removeFirst();
-            if (!visited.add(internalName)) {
-                continue;
-            }
-            byte[] bytecode = readClassBytes(loader, internalName);
-            List<String> nestedClasses = new ArrayList<>();
-            scanBytecode(internalName, bytecode, violations, nestedClasses);
-            for (String nested : nestedClasses) {
-                if (!visited.contains(nested)) {
-                    queue.addLast(nested);
+
+        if (Files.isDirectory(classesRoot)) {
+            try (Stream<Path> paths = Files.walk(classesRoot)) {
+                List<Path> classFiles = paths
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString().endsWith(".class"))
+                        .sorted()
+                        .toList();
+                for (Path classFile : classFiles) {
+                    String relative = classesRoot.relativize(classFile).toString().replace('\\', '/');
+                    String internalName = relative.substring(0, relative.length() - ".class".length());
+                    if (internalName.startsWith(CLIENT_PACKAGE_PREFIX)) {
+                        continue;
+                    }
+                    scannedClasses.add(internalName);
+                    scanBytecode(internalName, Files.readAllBytes(classFile), violations);
                 }
             }
+        } else if (Files.isRegularFile(classesRoot)) {
+            try (JarFile jarFile = new JarFile(classesRoot.toFile())) {
+                Enumeration<JarEntry> entries = jarFile.entries();
+                while (entries.hasMoreElements()) {
+                    JarEntry entry = entries.nextElement();
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !name.endsWith(".class")) {
+                        continue;
+                    }
+                    String internalName = name.substring(0, name.length() - ".class".length());
+                    if (internalName.startsWith(CLIENT_PACKAGE_PREFIX)) {
+                        continue;
+                    }
+                    scannedClasses.add(internalName);
+                    try (InputStream stream = jarFile.getInputStream(entry)) {
+                        scanBytecode(internalName, stream.readAllBytes(), violations);
+                    }
+                }
+            }
+        } else {
+            throw new IllegalStateException("Unexpected code source path: " + classesRoot);
+        }
+
+        for (String required : REQUIRED_NON_CLIENT_CLASSES) {
+            assertTrue(
+                    scannedClasses.contains(required),
+                    () -> "Expected compiled class " + required + " under " + classesRoot
+                            + " (scanned: " + scannedClasses + ")"
+            );
         }
 
         assertTrue(
@@ -102,27 +137,18 @@ final class ServerIsolationTest {
         cw.visitEnd();
 
         List<String> violations = new ArrayList<>();
-        scanBytecode("dev/hoyin1600p/dynamichammer/SyntheticLeak", cw.toByteArray(), violations, new ArrayList<>());
+        scanBytecode("dev/hoyin1600p/dynamichammer/SyntheticLeak", cw.toByteArray(), violations);
         assertFalse(violations.isEmpty(), "Scanner must flag forbidden client bytecode references");
         assertTrue(violations.stream().anyMatch(v -> v.contains("net/minecraft/client/")));
         assertTrue(violations.stream().anyMatch(v -> v.contains("ConfigGuiHandler")));
         assertTrue(violations.stream().anyMatch(v -> v.contains("dev/hoyin1600p/dynamichammer/client/")));
     }
 
-    private static byte[] readClassBytes(ClassLoader loader, String internalName) throws IOException {
-        try (InputStream stream = loader.getResourceAsStream(internalName + ".class")) {
-            assertNotNull(stream, "Missing compiled class file for " + internalName);
-            return stream.readAllBytes();
-        }
-    }
-
     private static void scanBytecode(
             String className,
             byte[] bytecode,
-            List<String> violations,
-            List<String> nestedClasses
+            List<String> violations
     ) {
-        String nestedPrefix = className + "$";
         ClassReader reader = new ClassReader(bytecode);
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
@@ -146,9 +172,6 @@ final class ServerIsolationTest {
             @Override
             public void visitInnerClass(String name, String outerName, String innerName, int access) {
                 check(className, "innerClass", name, violations);
-                if (name != null && name.startsWith(nestedPrefix)) {
-                    nestedClasses.add(name);
-                }
             }
 
             @Override

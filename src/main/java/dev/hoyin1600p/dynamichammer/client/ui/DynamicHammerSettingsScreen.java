@@ -16,6 +16,7 @@ import dev.hoyin1600p.dynamichammer.client.update.UpdateNoticeService;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
@@ -754,7 +755,10 @@ public final class DynamicHammerSettingsScreen extends Screen {
         try {
             URI uri = URI.create(url.trim());
             String host = uri.getHost();
-            return "https".equalsIgnoreCase(uri.getScheme()) && host != null && !host.isBlank();
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null
+                    && (host.equalsIgnoreCase("curseforge.com")
+                    || host.toLowerCase(Locale.ROOT).endsWith(".curseforge.com"));
         } catch (IllegalArgumentException ignored) {
             return false;
         }
